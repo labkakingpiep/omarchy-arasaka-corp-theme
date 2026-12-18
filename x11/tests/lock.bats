@@ -141,3 +141,44 @@ mkpath() { # mkpath <stub>...
   "$D/bin/arasaka-lock-bg" --size 400x200 --user x --out "$BATS_TEST_TMPDIR/b.png"
   cmp "$BATS_TEST_TMPDIR/a.png" "$BATS_TEST_TMPDIR/b.png"
 }
+
+# ---------- arasaka-idle-lock ----------
+
+# ejecuta el vigilante con los eventos de stdin; el "bloqueador" es un stub que anota una línea por llamada
+idle() { # idle <entrada-por-stdin>   (cuenta de llamadas en $CALLS)
+  CALLS="$BATS_TEST_TMPDIR/calls"; : > "$CALLS"
+  printf '#!/bin/bash\necho lock >> "%s"\n' "$CALLS" > "$BATS_TEST_TMPDIR/fakelock"; chmod +x "$BATS_TEST_TMPDIR/fakelock"
+  eval "$1" | env ARASAKA_WATCH_STDIN=1 ARASAKA_IDLE_LOCK_SECS=1 ARASAKA_LOCK_CMD="$BATS_TEST_TMPDIR/fakelock" "$D/bin/arasaka-idle-lock"
+}
+
+@test "idle: BLANK y espera lanza el bloqueo una vez" {
+  idle "printf 'BLANK Fri\n'"
+  [ "$(wc -l < "$CALLS")" -eq 1 ]
+}
+
+@test "idle: UNBLANK antes de vencer lo cancela" {
+  idle "(echo 'BLANK a'; sleep 0.3; echo 'UNBLANK b'; sleep 1.5)"
+  [ "$(wc -l < "$CALLS")" -eq 0 ]
+}
+
+@test "idle: dos BLANK seguidos lanzan un solo bloqueo" {
+  idle "printf 'BLANK a\nBLANK b\n'"
+  [ "$(wc -l < "$CALLS")" -eq 1 ]
+}
+
+@test "idle: UNBLANK sin BLANK no hace nada" {
+  idle "printf 'UNBLANK a\n'"
+  [ "$(wc -l < "$CALLS")" -eq 0 ]
+}
+
+@test "i3: el vigilante de inactividad se lanza con la sesión" {
+  grep -q '^exec --no-startup-id .*/bin/arasaka-idle-lock$' "$D/config"
+}
+
+@test "idle: con un bloqueo ya en curso, UNBLANK + BLANK no lanza un segundo" {
+  CALLS="$BATS_TEST_TMPDIR/calls"; : > "$CALLS"
+  printf '#!/bin/bash\necho lock >> "%s"\nsleep 4\n' "$CALLS" > "$BATS_TEST_TMPDIR/slowlock"; chmod +x "$BATS_TEST_TMPDIR/slowlock"
+  (echo 'BLANK a'; sleep 1.6; echo 'UNBLANK b'; echo 'BLANK c'; sleep 1.6) | \
+    env ARASAKA_WATCH_STDIN=1 ARASAKA_IDLE_LOCK_SECS=1 ARASAKA_LOCK_CMD="$BATS_TEST_TMPDIR/slowlock" "$D/bin/arasaka-idle-lock"
+  [ "$(wc -l < "$CALLS")" -eq 1 ]
+}
