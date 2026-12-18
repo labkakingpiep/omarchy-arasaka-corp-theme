@@ -1,10 +1,10 @@
 #!/bin/bash
 # Módulo saver de xsecurelock: dibuja el fondo del tema (lock-bg.png) en la ventana que le da xsecurelock.
-# Si falta el PNG o ImageMagick, se queda vivo con la ventana negra: el bloqueo sigue activo igualmente.
+# Si falta el PNG o python3, se queda vivo con la ventana negra: el bloqueo sigue activo igualmente.
 BASE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 [ -n "$XSCREENSAVER_WINDOW" ] || { echo "arasaka-lock-saver: ejecutar desde xsecurelock (falta XSCREENSAVER_WINDOW)" >&2; exit 1; }
 BG="$BASE/lock-bg.png"
-if [ -f "$BG" ] && command -v display >/dev/null 2>&1; then
-  exec display -window "$XSCREENSAVER_WINDOW" "$BG"
+if [ -f "$BG" ] && command -v python3 >/dev/null 2>&1; then
+  exec python3 "$BASE/bin/arasaka-lock-plug.py" "$XSCREENSAVER_WINDOW" "$BG"
 fi
 exec sleep infinity

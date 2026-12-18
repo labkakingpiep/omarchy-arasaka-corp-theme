@@ -83,20 +83,27 @@ mkpath() { # mkpath <stub>...
   [[ "$output" == *"xsecurelock"* ]]
 }
 
-@test "saver: sin PNG se queda vivo (ventana negra) y no llama a display" {
-  mkpath display
+@test "saver: sin PNG se queda vivo (ventana negra) y no lanza el dibujante" {
+  mkpath python3
   rm -f "$D/lock-bg.png"
   run timeout 1 env -i PATH="$P" HOME="$HOME" XSCREENSAVER_WINDOW=0x123 "$D/bin/arasaka-lock-saver"
   [ "$status" -eq 124 ]
-  [ ! -e "$BATS_TEST_TMPDIR/display.out" ]
+  [ ! -e "$BATS_TEST_TMPDIR/python3.out" ]
 }
 
-@test "saver: con PNG lo dibuja en la ventana de xsecurelock" {
-  mkpath display
+@test "saver: sin python3 se queda vivo (ventana negra)" {
+  mkpath
+  run timeout 1 env -i PATH="$P" HOME="$HOME" XSCREENSAVER_WINDOW=0x123 "$D/bin/arasaka-lock-saver"
+  [ "$status" -eq 124 ]
+}
+
+@test "saver: con PNG lo dibuja en la ventana de xsecurelock (Gtk.Plug)" {
+  mkpath python3
   "$D/bin/arasaka-lock-bg" --size 400x200 --out "$D/lock-bg.png"
-  run env -i PATH="$P" HOME="$HOME" XSCREENSAVER_WINDOW=0x123 "$D/bin/arasaka-lock-saver"
+  run timeout 3 env -i PATH="$P" HOME="$HOME" XSCREENSAVER_WINDOW=0x123 "$D/bin/arasaka-lock-saver"
   [ "$status" -eq 0 ]
-  grep -q -- "^ARGS:.*-window 0x123.*$D/lock-bg.png" "$BATS_TEST_TMPDIR/display.out"
+  grep -q -- "^ARGS:.*/bin/arasaka-lock-plug.py 0x123 $D/lock-bg.png" "$BATS_TEST_TMPDIR/python3.out"
+  [ -f "$D/bin/arasaka-lock-plug.py" ]
 }
 
 @test "saver: sin XSCREENSAVER_WINDOW falla con mensaje" {
