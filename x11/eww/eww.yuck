@@ -8,6 +8,13 @@
 (defpoll power :interval "5s" :initial "unavailable"
   `$HOME/.config/i3-arasaka/bin/arasaka-power get`)
 
+(deflisten ws :initial "[]" `$HOME/.config/i3-arasaka/bin/arasaka-workspaces`)
+(defpoll clock :interval "10s" `date '+%A %H:%M'`)
+(defpoll vol :interval "2s" :initial "—"
+  `wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | awk '{if ($3=="[MUTED]") print "MUTE"; else printf "%d%%", $2*100}'`)
+(defpoll net :interval "10s" :initial "󰖪"
+  `nmcli -t -f TYPE,STATE dev 2>/dev/null | awk -F: '$2=="connected"{t=$1} END{print (t=="wifi")?"󰖩":(t=="ethernet")?"󰈀":"󰖪"}'`)
+
 ;; ---------- piezas comunes ----------
 (defwidget card [code height]
   (overlay
@@ -107,7 +114,35 @@
            : power == "performance" ? "Highest clocks, most power draw"
            : "power-profiles-daemon is not running."})))
 
+;; ---------- barra superior ----------
+(defwidget ws-item [n focused urgent]
+  (eventbox :cursor "pointer" :onclick "i3-msg workspace number ${n}"
+    (label :class "ws ${focused ? 'ws-focused' : ''} ${urgent ? 'ws-urgent' : ''}" :text n)))
+
+(defwidget stat [glyph text]
+  (box :class "stat" :space-evenly false
+    (label :class "stat-glyph" :text glyph)
+    (label :class "stat-text" :text text)))
+
+(defwidget bar []
+  (centerbox :class "bar-root" :orientation "h"
+    (box :class "bar-left" :halign "start" :space-evenly false
+      (image :class "bar-crest" :path "assets/arasaka-crest.svg" :image-width 24 :image-height 24)
+      (for w in ws (ws-item :n {w.num} :focused {w.focused} :urgent {w.urgent})))
+    (box)
+    (box :class "bar-right" :halign "end" :space-evenly false
+      (label :class "clock" :text clock)
+      (stat :glyph "󰍛" :text "${stats.cpu}%")
+      (stat :glyph "󰘚" :text "RAM ${stats.mem.pct}%")
+      (stat :glyph "󰓃" :text vol)
+      (label :class "stat-glyph" :text net)
+      (systray :class "tray" :spacing 8 :icon-size 20 :prepend-new true))))
+
 ;; ---------- ventanas ----------
+(defwindow bar :monitor 0 :stacking "fg" :windowtype "dock" :focusable false
+  :reserve (struts :side "top" :distance "48px")
+  :geometry (geometry :x "0px" :y "0px" :width "100%" :height "48px" :anchor "top center")
+  (bar))
 (defwindow card-sys :monitor 0 :stacking "bg" :windowtype "desktop" :focusable false
   :geometry (geometry :x "42px" :y "80px" :width "400px" :height "298px" :anchor "top left")
   (sys-card))

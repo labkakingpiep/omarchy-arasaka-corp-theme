@@ -1,0 +1,10 @@
+#!/bin/bash
+# Stream de workspaces de i3 para eww (deflisten). --once: imprime una vez y sale.
+emit() {
+  local out
+  out=$(i3-msg -t get_workspaces 2>/dev/null) && jq -c '[.[] | {num, focused, urgent, visible}]' <<<"$out" 2>/dev/null || echo '[]'
+}
+emit
+[ "${1:-}" = "--once" ] && exit 0
+# cada evento de workspace/window reemite el estado completo
+i3-msg -t subscribe -m '["workspace","window"]' 2>/dev/null | while read -r _; do emit; done

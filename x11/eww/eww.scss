@@ -56,3 +56,16 @@ $cyan: #5DF4FE; $rose: #D85C60; $text: #FCFCFC; $dim: #A1A9B1; $yellow: #FDF500;
 .prof-label { color: $rose; font-size: 11px; letter-spacing: 2px; margin-top: 3px; }
 .prof.active .prof-label { color: $text; font-weight: bold; }
 .prof-desc { color: $cyan; font-size: 12px; margin-top: 8px; }
+
+// ---------- barra ----------
+.bar-root { background-color: rgba(20,16,31,0.96); border-bottom: 1px solid $sel; padding: 0 20px; }
+.bar-crest { margin-right: 16px; }
+.ws { color: $rose; font-size: 15px; padding: 4px 11px; margin: 0 2px; }
+.ws-focused { background-color: $red; color: $bg; font-weight: bold; }
+.ws-urgent { color: $yellow; }
+.clock { color: $text; font-size: 15px; letter-spacing: 1px; margin-right: 24px; }
+.stat { margin-left: 18px; }
+.stat-glyph { color: $red; font-size: 15px; margin-right: 6px; margin-left: 18px; }
+.stat .stat-glyph { margin-left: 0; }
+.stat-text { color: $rose; font-size: 13px; }
+.tray { margin-left: 18px; }
