@@ -3,6 +3,11 @@
 # Lo usan xss-lock (suspensión / loginctl lock-session), los atajos de i3 y el vigilante de inactividad.
 BASE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 
+# xscreensaver (salvapantallas o activado por logind) retiene el teclado y el mouse y xsecurelock no podría agarrarlos
+if command -v xscreensaver-command >/dev/null 2>&1; then
+  HOME="$BASE/xshome" xscreensaver-command -deactivate >/dev/null 2>&1 && sleep 0.4
+fi
+
 if command -v xsecurelock >/dev/null 2>&1; then
   export XSECURELOCK_SAVER="$BASE/bin/arasaka-lock-saver"
   export XSECURELOCK_FONT="Noto Sans Mono:size=24"

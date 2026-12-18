@@ -72,6 +72,17 @@ mkpath() { # mkpath <stub>...
   grep -q '^XSECURELOCK_FONT=.*Mono' "$out"
 }
 
+@test "lock: desactiva xscreensaver antes de bloquear (si no, retiene el teclado y el mouse)" {
+  mkpath
+  ORD="$BATS_TEST_TMPDIR/orden"; : > "$ORD"
+  printf '#!/bin/bash\necho "xscreensaver-command $*" >> "%s"\n' "$ORD" > "$P/xscreensaver-command"
+  printf '#!/bin/bash\necho xsecurelock >> "%s"\n' "$ORD" > "$P/xsecurelock"
+  chmod +x "$P/xscreensaver-command" "$P/xsecurelock"
+  run env -i PATH="$P" HOME="$HOME" "$D/bin/arasaka-lock"
+  [ "$status" -eq 0 ]
+  [ "$(tr '\n' '|' < "$ORD")" = "xscreensaver-command -deactivate|xsecurelock|" ]
+}
+
 @test "lock: sin xsecurelock usa i3lock" {
   mkpath i3lock
   run env -i PATH="$P" HOME="$HOME" "$D/bin/arasaka-lock"
