@@ -11,7 +11,7 @@ ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
 @test "--check con todo disponible (stubs) sale 0" {
   mkdir -p "$BATS_TEST_TMPDIR/bin"
-  for c in xdotool eww picom ghostty dunst rofi feh magick jq xscreensaver tte i3 xrandr; do
+  for c in xdotool eww picom ghostty dunst rofi feh magick jq xscreensaver xsecurelock tte i3 xrandr; do
     printf '#!/bin/sh\n' > "$BATS_TEST_TMPDIR/bin/$c"; chmod +x "$BATS_TEST_TMPDIR/bin/$c"
   done
   run env PATH="$BATS_TEST_TMPDIR/bin" /bin/bash "$ROOT/x11/install.sh" --check

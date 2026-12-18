@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
-setup() { D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/install.sh" --dest "$D" >/dev/null; }
+setup() { export ARASAKA_LOCK_SIZE=640x180; D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/install.sh" --dest "$D" >/dev/null; }
 
 @test "ghostty/config instalado no deja marcadores __CONFIG_DIR__" {
   [ -f "$D/ghostty/config" ] && [ -f "$D/ghostty/gtk-arasaka.css" ]

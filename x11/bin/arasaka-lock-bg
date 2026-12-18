@@ -59,4 +59,4 @@ magick -size "${W}x${H}" xc:black \
   -stroke "$WHITE" -strokewidth 2 -draw "line $((W - $(sc 36) - $(sc 150) - $(sc 110))),$((H - $(sc 36) - $(sc 16))) $((W - $(sc 36) - $(sc 150) - $(sc 14))),$((H - $(sc 36) - $(sc 16)))" \
   -stroke none \
   "$VERT" -gravity SouthWest -geometry "+$((BW + $(sc 12)))+$(sc 30)" -composite \
-  "$OUT"
+  -strip "$OUT"

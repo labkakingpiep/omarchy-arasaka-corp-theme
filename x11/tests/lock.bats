@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
-setup() { D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/install.sh" --dest "$D" >/dev/null; }
+setup() { export ARASAKA_LOCK_SIZE=640x180; D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/install.sh" --dest "$D" >/dev/null; }
 
 # valor 0-255 de un canal en un píxel: px <png> <x> <y> <r|g|b>
 px() { magick "$1" -format "%[fx:int(255*p{$2,$3}.$4)]" info:; }
@@ -104,4 +104,40 @@ mkpath() { # mkpath <stub>...
   run env -i PATH="$P" HOME="$HOME" "$D/bin/arasaka-lock-saver"
   [ "$status" -eq 1 ]
   [[ "$output" == *"xsecurelock"* ]]
+}
+
+# ---------- instalación, i3 y xscreensaver ----------
+
+@test "install: genera lock-bg.png con el tamaño de ARASAKA_LOCK_SIZE" {
+  [ "$(identify -format %wx%h "$D/lock-bg.png")" = "640x180" ]
+}
+
+@test "install: si el generador del fondo falla, instala igual y avisa" {
+  run env ARASAKA_LOCK_SIZE=roto "$ROOT/x11/install.sh" --dest "$BATS_TEST_TMPDIR/d2"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"fondo del bloqueo"* ]]
+  [ ! -e "$BATS_TEST_TMPDIR/d2/lock-bg.png" ]
+  [ -x "$BATS_TEST_TMPDIR/d2/bin/arasaka-lock" ]
+}
+
+@test "i3: xss-lock y los atajos de bloqueo usan arasaka-lock" {
+  grep -q '^exec --no-startup-id xss-lock .* -- .*/bin/arasaka-lock$' "$D/config"
+  grep -q '^bindsym \$mod+Escape exec --no-startup-id .*/bin/arasaka-lock$' "$D/config"
+  grep -q '^bindsym --release Ctrl+Mod1+l exec --no-startup-id .*/bin/arasaka-lock$' "$D/config"
+  ! grep -v '^\s*#' "$D/config" | grep -q 'xscreensaver-command -lock'
+}
+
+@test "xscreensaver: su bloqueo propio está desactivado" {
+  grep -q -E '^lock:[[:space:]]*False' "$D/xshome/.xscreensaver"
+}
+
+@test "deps: xsecurelock figura entre las dependencias" {
+  grep -q 'REQUIRED=.*xsecurelock' "$ROOT/x11/install.sh"
+}
+
+@test "bg: la salida es determinista (sin fechas en el PNG)" {
+  "$D/bin/arasaka-lock-bg" --size 400x200 --user x --out "$BATS_TEST_TMPDIR/a.png"
+  sleep 1.1
+  "$D/bin/arasaka-lock-bg" --size 400x200 --user x --out "$BATS_TEST_TMPDIR/b.png"
+  cmp "$BATS_TEST_TMPDIR/a.png" "$BATS_TEST_TMPDIR/b.png"
 }
