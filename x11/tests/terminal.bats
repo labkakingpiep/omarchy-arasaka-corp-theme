@@ -59,7 +59,7 @@ setup() { export ARASAKA_LOCK_SIZE=640x180; D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/
 @test "ghostty: atajos de división estilo Terminator" {
   c="$D/ghostty/config"
   for k in ctrl+shift+o=new_split:down ctrl+shift+e=new_split:right ctrl+shift+x=toggle_split_zoom \
-           alt+arrow_up=goto_split:up alt+arrow_down=goto_split:down alt+arrow_left=goto_split:left alt+arrow_right=goto_split:right; do
+           alt+arrow_up=goto_split:up alt+arrow_down=goto_split:down alt+arrow_left=goto_split:left alt+arrow_right=goto_split:right ctrl+tab=goto_split:next ctrl+shift+tab=goto_split:previous; do
     grep -qx "keybind = $k" "$c" || { echo "falta keybind = $k"; return 1; }
   done
   grep -q 'resize_split' "$c"          # se conservan las del repo

@@ -41,7 +41,7 @@ The session entry (`/usr/share/xsessions/*.desktop`) must point to `/usr/local/b
 ## Terminal extras
 
 - The "welcome netrunner / Breach protocols online" text fades out 15-16 s after a terminal opens (it disappears at the next redraw, e.g. when you type; animations are off to save GPU).
-- Splits like Terminator: `Ctrl+Shift+O` split down, `Ctrl+Shift+E` split right, `Alt+arrows` move between panes, `Ctrl+Shift+X` zoom a pane, `Ctrl+Shift+W` close it. `Alt+arrows` collides with readline word jumps.
+- Splits like Terminator: `Ctrl+Shift+O` split down, `Ctrl+Shift+E` split right, `Alt+arrows` move between panes, `Ctrl+Tab` / `Ctrl+Shift+Tab` cycle next / previous pane, `Ctrl+Shift+X` zoom a pane, `Ctrl+Shift+W` close it. `Alt+arrows` collides with readline word jumps.
 
 ## Tests
 
