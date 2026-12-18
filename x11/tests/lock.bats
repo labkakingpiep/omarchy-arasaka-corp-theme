@@ -64,7 +64,8 @@ mkpath() { # mkpath <stub>...
   grep -q '^XSECURELOCK_AUTH_FOREGROUND_COLOR=#FB3048$' "$out"
   grep -q '^XSECURELOCK_AUTH_BACKGROUND_COLOR=black$' "$out"
   grep -q '^XSECURELOCK_AUTH_TIMEOUT=600$' "$out"
-  grep -q '^XSECURELOCK_SHOW_DATETIME=1$' "$out"
+  grep -q '^XSECURELOCK_SHOW_DATETIME=0$' "$out"
+  grep -q '^XSECURELOCK_SHOW_KEYBOARD_LAYOUT=0$' "$out"
   grep -q '^XSECURELOCK_BURNIN_MITIGATION=0$' "$out"
   grep -q '^XSECURELOCK_SHOW_USERNAME=0$' "$out"
   grep -q '^XSECURELOCK_SHOW_HOSTNAME=0$' "$out"
@@ -190,4 +191,10 @@ idle() { # idle <entrada-por-stdin>   (cuenta de llamadas en $CALLS)
   (echo 'BLANK a'; sleep 1.6; echo 'UNBLANK b'; echo 'BLANK c'; sleep 1.6) | \
     env ARASAKA_WATCH_STDIN=1 ARASAKA_IDLE_LOCK_SECS=1 ARASAKA_LOCK_CMD="$BATS_TEST_TMPDIR/slowlock" "$D/bin/arasaka-idle-lock"
   [ "$(wc -l < "$CALLS")" -eq 1 ]
+}
+
+@test "bg: el usuario se dibuja en el campo UID (otro usuario, otra imagen)" {
+  "$D/bin/arasaka-lock-bg" --size 1200x800 --user alfa --out "$BATS_TEST_TMPDIR/a.png"
+  "$D/bin/arasaka-lock-bg" --size 1200x800 --user omega --out "$BATS_TEST_TMPDIR/b.png"
+  ! cmp -s "$BATS_TEST_TMPDIR/a.png" "$BATS_TEST_TMPDIR/b.png"
 }

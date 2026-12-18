@@ -30,10 +30,12 @@ RED="#FB3048"; WHITE="#FFFFFF"; GRAY="#6b6b6b"
 read -r S BW CX CY < <(awk -v h="$H" -v w="$W" 'BEGIN{ s=h/1080; bw=int(16*s); if (bw<12) bw=12; printf "%.4f %d %d %d\n", s, bw, int(w/2), int(h/2) }')
 sc() { awk -v s="$S" -v v="$1" 'BEGIN{ printf "%d", v*s }'; }
 
-# el texto del usuario va escapado (% y \ se interpretan en -annotate) y siempre tras "OPERATOR: "
+# Centro: campo UID (usuario ya escrito) y etiqueta KEY sobre la línea de contraseña de xsecurelock, que dibuja
+# xsecurelock con fuente fija (offsets en px, sin escalar: 'Password:' en CY-60 y la línea de entrada en CY+33).
+# el texto del usuario va escapado (% y \ se interpretan en -annotate) y siempre tras "UID"
 safe="${USER_NAME//\\/\\\\}"; safe="${safe//%/%%}"
 
-DLG_RIGHT_MARGIN=$(( W - CX + 270 ))        # borde derecho del wordmark: 270 px a la izquierda del centro
+DLG_RIGHT_MARGIN=$(( W - CX + 370 ))        # borde derecho del wordmark: 370 px a la izquierda del centro (deja sitio a la etiqueta KEY)
 PT_WORD=$(sc 96); PT_CORP=$(sc 30); PT_SMALL=$(sc 20); PT_VER=$(sc 18); PT_KANJI=$(sc 28)
 CHARW=$(awk -v p="$PT_SMALL" 'BEGIN{ printf "%d", p*0.6 + 3 }')   # avance de una letra monoespaciada con kerning 3
 
@@ -49,11 +51,10 @@ magick -size "${W}x${H}" xc:black \
   -gravity NorthEast -font "$MONO_R" -pointsize "$PT_SMALL" -kerning 3 -fill "$GRAY" \
     -annotate "+$(sc 50)+$(sc 36)" "SESSION: I3 (ARASAKA)" \
   -gravity NorthWest -font "$MONO_R" -pointsize "$PT_SMALL" -kerning 3 -fill "$WHITE" \
-    -annotate "+$((CX - 240))+$((CY + $(sc 210)))" "OPERATOR:" \
-  -fill "$RED" -annotate "+$((CX - 240 + 10 * CHARW))+$((CY + $(sc 210)))" "${safe}" \
-  -fill "$WHITE" -annotate "+$((CX - 240))+$((CY + $(sc 170)))" "//////////" \
-  -stroke "$WHITE" -strokewidth 2 -draw "line $((CX - 240 + 11 * CHARW + 10)),$((CY + $(sc 170) + $(sc 14))) $((CX + 240)),$((CY + $(sc 170) + $(sc 14)))" \
-  -stroke none \
+    -annotate "+$((CX - 240 - 90))+$((CY - 150))" "UID" \
+  -fill "$RED" -annotate "+$((CX - 232))+$((CY - 150))" "${safe}" \
+  -stroke "$WHITE" -strokewidth 2 -draw "line $((CX - 240)),$((CY - 112)) $((CX + 256)),$((CY - 112))" \
+  -stroke none -fill "$WHITE" -annotate "+$((CX - 240 - 90))+$((CY + 20))" "KEY" \
   -gravity SouthEast -font "$JP" -pointsize "$PT_KANJI" -kerning 0 -fill "$WHITE" \
     -annotate "+$(sc 36)+$(sc 36)" "アラサカ社" \
   -stroke "$WHITE" -strokewidth 2 -draw "line $((W - $(sc 36) - $(sc 150) - $(sc 110))),$((H - $(sc 36) - $(sc 16))) $((W - $(sc 36) - $(sc 150) - $(sc 14))),$((H - $(sc 36) - $(sc 16)))" \
