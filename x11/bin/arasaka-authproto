@@ -7,6 +7,7 @@ registra ni modifica lo que el usuario escribe (el tráfico cuadro -> módulo re
 Si el flujo no se entiende, el resto se reenvía sin tocar: nunca impide autenticarse.
 """
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -23,6 +24,21 @@ def modulo_real():
         if os.access(c, os.X_OK):
             return c
     return None
+
+
+def avisar_al_saver(senal):
+    """USR1 = se abrió el cuadro, USR2 = se cerró. Solo se avisa a un proceso que de verdad sea el saver."""
+    try:
+        ruta = os.environ.get("ARASAKA_LOCK_PIDFILE") or os.path.join(
+            os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "arasaka-lock-saver.pid")
+        with open(ruta) as f:
+            pid = int(f.read().strip())
+        with open("/proc/%d/cmdline" % pid, "rb") as f:
+            if b"arasaka-lock-saver" not in f.read():
+                return
+        os.kill(pid, senal)
+    except (OSError, ValueError):
+        pass
 
 
 def copiar_ciego(origen, destino):
@@ -66,7 +82,14 @@ def main():
     if real is None or not os.access(real, os.X_OK):
         print("arasaka-authproto: no encuentro authproto_pam", file=sys.stderr)
         sys.exit(127)
+    avisar_al_saver(signal.SIGUSR1)
     hijo = subprocess.Popen([real] + sys.argv[1:], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+    def terminar(*_):                      # xsecurelock cierra el cuadro matando al módulo
+        hijo.terminate()
+        avisar_al_saver(signal.SIGUSR2)
+        sys.exit(1)
+    signal.signal(signal.SIGTERM, terminar)
     threading.Thread(target=copiar_ciego, args=(0, hijo.stdin), daemon=True).start()
     pendiente = b""
     while True:
@@ -77,7 +100,9 @@ def main():
         os.write(1, listos)
     if pendiente:
         os.write(1, pendiente)
-    sys.exit(hijo.wait())
+    codigo = hijo.wait()
+    avisar_al_saver(signal.SIGUSR2)
+    sys.exit(codigo)
 
 
 if __name__ == "__main__":

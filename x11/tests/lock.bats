@@ -86,27 +86,61 @@ mkpath() { # mkpath <stub>...
   [[ "$output" == *"xsecurelock"* ]]
 }
 
-@test "saver: sin PNG se queda vivo (ventana negra) y no lanza el dibujante" {
-  mkpath python3
+# saver simulado: la "animación" y el "login" son scripts que anotan su arranque en $M y duermen
+saver_up() {
+  M="$BATS_TEST_TMPDIR/m"; : > "$M"
+  for n in anim login; do
+    printf '#!/bin/bash\necho "%s $$ $XSCREENSAVER_WINDOW" >> "%s"\nexec sleep 300\n' "$n" "$M" > "$BATS_TEST_TMPDIR/$n"
+    chmod +x "$BATS_TEST_TMPDIR/$n"
+  done
+  export ARASAKA_LOCK_PIDFILE="$BATS_TEST_TMPDIR/saver.pid" ARASAKA_LOCK_ANIM="$BATS_TEST_TMPDIR/anim" \
+         ARASAKA_LOCK_LOGIN="$BATS_TEST_TMPDIR/login" ARASAKA_LOCK_RETURN_SECS=1
+  XSCREENSAVER_WINDOW=0x123 "$D/bin/arasaka-lock-saver" & SP=$!
+}
+waitfor() { for _ in $(seq 60); do grep -q "$1" "$M" && return 0; sleep 0.1; done; return 1; }
+count() { grep -c "^$1 " "$M" || true; }
+alive() { kill -0 "$(grep "^$1 " "$M" | tail -1 | cut -d' ' -f2)" 2>/dev/null; }
+teardown() { [ -n "$SP" ] && kill "$SP" 2>/dev/null; wait 2>/dev/null; true; }
+
+@test "saver: arranca la animación en la ventana de xsecurelock" {
+  saver_up
+  waitfor "^anim .* 0x123"
+  [ "$(cat "$ARASAKA_LOCK_PIDFILE")" = "$SP" ]
+}
+
+@test "saver: USR1 detiene la animación y muestra el login" {
+  saver_up; waitfor "^anim "
+  kill -USR1 "$SP"; waitfor "^login .* 0x123"
+  sleep 0.3; ! alive anim
+}
+
+@test "saver: USR2 vuelve a la animación y detiene el login" {
+  saver_up; waitfor "^anim "
+  kill -USR1 "$SP"; waitfor "^login "
+  kill -USR2 "$SP"; for _ in $(seq 60); do [ "$(count anim)" -ge 2 ] && break; sleep 0.1; done
+  [ "$(count anim)" -ge 2 ]; ! alive login
+}
+
+@test "saver: USR2 y USR1 seguidos (reintento de contraseña) no relanzan la animación" {
+  saver_up; waitfor "^anim "
+  kill -USR1 "$SP"; waitfor "^login "
+  kill -USR2 "$SP"; sleep 0.3; kill -USR1 "$SP"; sleep 2
+  [ "$(count anim)" -eq 1 ]; alive login
+}
+
+@test "saver: al terminar mata a sus hijos y borra el pid" {
+  saver_up; waitfor "^anim "
+  kill -TERM "$SP"; wait "$SP" 2>/dev/null || true; sleep 0.3
+  ! alive anim; [ ! -e "$ARASAKA_LOCK_PIDFILE" ]
+}
+
+@test "saver: sin PNG ni python3 el login se queda vivo en negro" {
+  saver_up; unset ARASAKA_LOCK_LOGIN; kill "$SP"; wait "$SP" 2>/dev/null || true
   rm -f "$D/lock-bg.png"
-  run timeout 1 env -i PATH="$P" HOME="$HOME" XSCREENSAVER_WINDOW=0x123 "$D/bin/arasaka-lock-saver"
-  [ "$status" -eq 124 ]
-  [ ! -e "$BATS_TEST_TMPDIR/python3.out" ]
-}
-
-@test "saver: sin python3 se queda vivo (ventana negra)" {
-  mkpath
-  run timeout 1 env -i PATH="$P" HOME="$HOME" XSCREENSAVER_WINDOW=0x123 "$D/bin/arasaka-lock-saver"
-  [ "$status" -eq 124 ]
-}
-
-@test "saver: con PNG lo dibuja en la ventana de xsecurelock (Gtk.Plug)" {
-  mkpath python3
-  "$D/bin/arasaka-lock-bg" --size 400x200 --out "$D/lock-bg.png"
-  run timeout 3 env -i PATH="$P" HOME="$HOME" XSCREENSAVER_WINDOW=0x123 "$D/bin/arasaka-lock-saver"
-  [ "$status" -eq 0 ]
-  grep -q -- "^ARGS:.*/bin/arasaka-lock-plug.py 0x123 $D/lock-bg.png" "$BATS_TEST_TMPDIR/python3.out"
-  [ -f "$D/bin/arasaka-lock-plug.py" ]
+  M="$BATS_TEST_TMPDIR/m"; : > "$M"
+  ARASAKA_LOCK_PIDFILE="$BATS_TEST_TMPDIR/saver.pid" ARASAKA_LOCK_ANIM="$BATS_TEST_TMPDIR/anim" XSCREENSAVER_WINDOW=0x123 "$D/bin/arasaka-lock-saver" & SP=$!
+  waitfor "^anim "; kill -USR1 "$SP"; sleep 0.8
+  kill -0 "$SP"; ! alive anim
 }
 
 @test "saver: sin XSCREENSAVER_WINDOW falla con mensaje" {
@@ -211,6 +245,7 @@ exit "${FAKE_RC:-0}"
 EOS
   chmod +x "$BATS_TEST_TMPDIR/fakereal"
   export ARASAKA_AUTHPROTO_REAL="$BATS_TEST_TMPDIR/fakereal" FAKE_IN="$BATS_TEST_TMPDIR/fake-in"
+  export ARASAKA_LOCK_PIDFILE="$BATS_TEST_TMPDIR/no-hay-saver.pid"
 }
 
 @test "authproto: el prompt de contraseña sale vacío" {
@@ -255,4 +290,31 @@ EOS
   run env -i PATH="$P" HOME="$HOME" "$D/bin/arasaka-lock"
   [ "$status" -eq 0 ]
   ! grep -q '^XSECURELOCK_AUTHPROTO=' "$BATS_TEST_TMPDIR/xsecurelock.out"
+}
+
+@test "authproto: avisa al saver (USR1 al abrirse el cuadro, USR2 al cerrarse)" {
+  mkfake
+  mkdir -p "$BATS_TEST_TMPDIR/sv"; LOG="$BATS_TEST_TMPDIR/sv.log"; : > "$LOG"
+  cat > "$BATS_TEST_TMPDIR/sv/arasaka-lock-saver" <<EOS
+#!/bin/bash
+trap 'echo USR1 >> "$LOG"' USR1
+trap 'echo USR2 >> "$LOG"' USR2
+while :; do sleep 0.1; done
+EOS
+  chmod +x "$BATS_TEST_TMPDIR/sv/arasaka-lock-saver"
+  "$BATS_TEST_TMPDIR/sv/arasaka-lock-saver" & SVP=$!
+  echo "$SVP" > "$ARASAKA_LOCK_PIDFILE"; sleep 0.3
+  FAKE_OUT='' run "$D/bin/arasaka-authproto" < /dev/null
+  sleep 0.5; kill "$SVP"; wait "$SVP" 2>/dev/null || true
+  [ "$status" -eq 0 ]
+  [ "$(tr '\n' ' ' < "$LOG")" = "USR1 USR2 " ]
+}
+
+@test "authproto: no avisa a un proceso que no es el saver" {
+  mkfake
+  sleep 30 & OTRO=$!
+  echo "$OTRO" > "$ARASAKA_LOCK_PIDFILE"
+  FAKE_OUT='' run "$D/bin/arasaka-authproto" < /dev/null
+  kill -0 "$OTRO"; kill "$OTRO"; wait "$OTRO" 2>/dev/null || true
+  [ "$status" -eq 0 ]
 }
