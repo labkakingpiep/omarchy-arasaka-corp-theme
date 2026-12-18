@@ -43,3 +43,65 @@ px() { magick "$1" -format "%[fx:int(255*p{$2,$3}.$4)]" info:; }
   [ "$status" -eq 1 ]
   [[ "$output" == *"--size"* ]]
 }
+
+# ---------- arasaka-lock y arasaka-lock-saver ----------
+
+# PATH mínimo (solo lo que usan los scripts) + los stubs que pida cada test; así no se cuelan los binarios reales
+mkpath() { # mkpath <stub>...
+  P="$BATS_TEST_TMPDIR/pbin"; mkdir -p "$P"
+  for c in dirname readlink cat sleep env; do ln -sf "$(command -v $c)" "$P/$c"; done
+  for s in "$@"; do
+    printf '#!/bin/bash\n{ echo "ARGS:$*"; env; } > "%s/%s.out"\n' "$BATS_TEST_TMPDIR" "$s" > "$P/$s"; chmod +x "$P/$s"
+  done
+}
+
+@test "lock: exporta fuente, colores y saver del tema" {
+  mkpath xsecurelock
+  run env -i PATH="$P" HOME="$HOME" "$D/bin/arasaka-lock"
+  [ "$status" -eq 0 ]
+  out="$BATS_TEST_TMPDIR/xsecurelock.out"
+  grep -q '^XSECURELOCK_SAVER=.*/arasaka-lock-saver$' "$out"
+  grep -q '^XSECURELOCK_AUTH_FOREGROUND_COLOR=#FB3048$' "$out"
+  grep -q '^XSECURELOCK_AUTH_BACKGROUND_COLOR=black$' "$out"
+  grep -q '^XSECURELOCK_AUTH_TIMEOUT=600$' "$out"
+  grep -q '^XSECURELOCK_SHOW_DATETIME=1$' "$out"
+  grep -q '^XSECURELOCK_BURNIN_MITIGATION=0$' "$out"
+  grep -q '^XSECURELOCK_FONT=.*Mono' "$out"
+}
+
+@test "lock: sin xsecurelock usa i3lock" {
+  mkpath i3lock
+  run env -i PATH="$P" HOME="$HOME" "$D/bin/arasaka-lock"
+  [ "$status" -eq 0 ]
+  grep -q '^ARGS:.*-c' "$BATS_TEST_TMPDIR/i3lock.out"
+}
+
+@test "lock: sin xsecurelock ni i3lock sale con 1, nunca con 0" {
+  mkpath
+  run env -i PATH="$P" HOME="$HOME" "$D/bin/arasaka-lock"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"xsecurelock"* ]]
+}
+
+@test "saver: sin PNG se queda vivo (ventana negra) y no llama a display" {
+  mkpath display
+  rm -f "$D/lock-bg.png"
+  run timeout 1 env -i PATH="$P" HOME="$HOME" XSCREENSAVER_WINDOW=0x123 "$D/bin/arasaka-lock-saver"
+  [ "$status" -eq 124 ]
+  [ ! -e "$BATS_TEST_TMPDIR/display.out" ]
+}
+
+@test "saver: con PNG lo dibuja en la ventana de xsecurelock" {
+  mkpath display
+  "$D/bin/arasaka-lock-bg" --size 400x200 --out "$D/lock-bg.png"
+  run env -i PATH="$P" HOME="$HOME" XSCREENSAVER_WINDOW=0x123 "$D/bin/arasaka-lock-saver"
+  [ "$status" -eq 0 ]
+  grep -q -- "^ARGS:.*-window 0x123.*$D/lock-bg.png" "$BATS_TEST_TMPDIR/display.out"
+}
+
+@test "saver: sin XSCREENSAVER_WINDOW falla con mensaje" {
+  mkpath
+  run env -i PATH="$P" HOME="$HOME" "$D/bin/arasaka-lock-saver"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"xsecurelock"* ]]
+}
