@@ -1,0 +1,5 @@
+#!/bin/bash
+# Terminal Arasaka: ghostty con el config aislado del repo (no toca ~/.config/ghostty).
+BASE="${ARASAKA_HOME:-$HOME/.config/i3-arasaka}"
+GH="$(command -v ghostty || echo "$HOME/.local/bin/ghostty")"
+exec "$GH" --gtk-single-instance=false --config-file="$BASE/ghostty/config" "$@"

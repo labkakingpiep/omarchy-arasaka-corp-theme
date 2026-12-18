@@ -21,3 +21,26 @@ ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
     grep -qi "#$c" "$ROOT/x11/eww/eww.scss"
   done
 }
+
+@test "las cartas no las gestiona i3 (wm-ignore) para quedar detrás de las ventanas" {
+  [ "$(grep -c ':wm-ignore true' "$ROOT/x11/eww/eww.yuck")" -ge 3 ]
+}
+
+@test "autostart baja las cartas al fondo tras abrirlas (arasaka-lower)" {
+  grep -q 'arasaka-lower' "$ROOT/x11/bin/arasaka-autostart"
+}
+
+@test "la barra sí es dock gestionado (sin wm-ignore)" {
+  ! sed -n '/(defwindow bar /,/(bar))/p' "$ROOT/x11/eww/eww.yuck" | grep -q 'wm-ignore'
+}
+
+@test "arasaka-lower sin servidor X alcanzable falla con mensaje claro (no se cuelga)" {
+  run env DISPLAY=:99 timeout 5 "$ROOT/x11/bin/arasaka-lower" 123
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no puedo abrir"* ]]
+}
+
+@test "arasaka-lower sin argumentos sale 0 sin tocar X" {
+  run env DISPLAY=:99 "$ROOT/x11/bin/arasaka-lower"
+  [ "$status" -eq 0 ]
+}

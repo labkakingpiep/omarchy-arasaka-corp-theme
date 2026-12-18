@@ -10,6 +10,9 @@ relaunch() { # relaunch <patrón pkill -f> <comando...>
   setsid "$@" >/dev/null 2>&1 &
 }
 
+# picom (composición para la transparencia de ghostty)
+relaunch "picom --config $BASE/picom/picom.conf" picom --config "$BASE/picom/picom.conf"
+
 # Wallpaper (Task 2)
 [ -x "$BASE/bin/arasaka-wallpaper" ] && "$BASE/bin/arasaka-wallpaper" --apply
 
@@ -21,5 +24,8 @@ start_eww() {
   setsid "$EW" -c "$C" daemon >/dev/null 2>&1 &
   for _ in $(seq 20); do timeout 2 "$EW" -c "$C" ping >/dev/null 2>&1 && break; sleep 0.5; done
   timeout 30 "$EW" -c "$C" open-many bar card-sys card-bat card-pwr >/dev/null 2>&1
+  # las cartas son override-redirect: al crearse tras los clientes quedarían encima; bajarlas al fondo
+  # shellcheck disable=SC2046
+  command -v xdotool >/dev/null && "$BASE/bin/arasaka-lower" $(xdotool search --name '^Eww - card-' 2>/dev/null)
 }
 start_eww &

@@ -3,7 +3,7 @@
 set -euo pipefail
 SRC="$(cd "${BASH_SOURCE[0]%/*}" && pwd)"
 DEST="$HOME/.config/i3-arasaka"
-REQUIRED="eww picom ghostty dunst rofi feh magick jq xscreensaver tte i3 xrandr"
+REQUIRED="xdotool eww picom ghostty dunst rofi feh magick jq xscreensaver tte i3 xrandr"
 
 check_deps() {
   local missing=() c
@@ -46,7 +46,7 @@ put "$SRC/i3/config" "$DEST/config"
 for f in "$SRC"/bin/*; do put "$f" "$DEST/bin/$(basename "$f")"; done
 
 # resto de componentes (eww, picom, kitty, dunst, rofi, saver, ...), si existen
-for d in eww picom kitty dunst rofi saver ghostty; do
+for d in eww picom kitty dunst rofi saver; do
   [ -d "$SRC/$d" ] || continue
   while IFS= read -r -d '' f; do
     rel="${f#$SRC/}"; mkdir -p "$DEST/$(dirname "$rel")"; put "$f" "$DEST/$rel"
@@ -54,6 +54,15 @@ for d in eww picom kitty dunst rofi saver ghostty; do
 done
 mkdir -p "$DEST/backgrounds"
 put "$SRC/../backgrounds/00-arasaka-1920x1080.png" "$DEST/backgrounds/00-arasaka-1920x1080.png"
+# ghostty aislado: config/CSS del repo con __CONFIG_DIR__ resuelto + overrides X11
+mkdir -p "$DEST/ghostty/assets" "$DEST/ghostty/shaders"
+for f in "$SRC"/../ghostty/assets/*; do put "$f" "$DEST/ghostty/assets/$(basename "$f")"; done
+put "$SRC/../ghostty/shaders/arasaka-hud.glsl" "$DEST/ghostty/shaders/arasaka-hud.glsl"
+tmp=$(mktemp)
+sed "s#__CONFIG_DIR__#$DEST/ghostty#g" "$SRC/../ghostty/gtk-arasaka.css" > "$tmp"; put "$tmp" "$DEST/ghostty/gtk-arasaka.css"
+{ sed "s#__CONFIG_DIR__#$DEST/ghostty#g" "$SRC/../ghostty/config"; cat "$SRC/ghostty/x11-overrides.conf"; } > "$tmp"
+put "$tmp" "$DEST/ghostty/config"; rm -f "$tmp"
+
 # assets de eww: SVG de omawidgets + esquina inferior derecha (hud-corner rotada 180°)
 mkdir -p "$DEST/eww/assets"
 for f in hud-corner hud-divider arasaka-crest; do put "$SRC/../omawidgets/assets/$f.svg" "$DEST/eww/assets/$f.svg"; done

@@ -143,12 +143,12 @@
   :reserve (struts :side "top" :distance "48px")
   :geometry (geometry :x "0px" :y "0px" :width "100%" :height "48px" :anchor "top center")
   (bar))
-(defwindow card-sys :monitor 0 :stacking "bg" :windowtype "desktop" :focusable false
+(defwindow card-sys :monitor 0 :stacking "bg" :windowtype "desktop" :wm-ignore true :focusable false
   :geometry (geometry :x "42px" :y "80px" :width "400px" :height "298px" :anchor "top left")
   (sys-card))
-(defwindow card-bat :monitor 0 :stacking "bg" :windowtype "desktop" :focusable false
+(defwindow card-bat :monitor 0 :stacking "bg" :windowtype "desktop" :wm-ignore true :focusable false
   :geometry (geometry :x "42px" :y "396px" :width "400px" :height "218px" :anchor "top left")
   (bat-card))
-(defwindow card-pwr :monitor 0 :stacking "bg" :windowtype "desktop" :focusable false
+(defwindow card-pwr :monitor 0 :stacking "bg" :windowtype "desktop" :wm-ignore true :focusable false
   :geometry (geometry :x "42px" :y "632px" :width "400px" :height "185px" :anchor "top left")
   (pwr-card))
