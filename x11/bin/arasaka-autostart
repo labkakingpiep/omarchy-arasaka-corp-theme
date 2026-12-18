@@ -1,0 +1,14 @@
+#!/bin/bash
+# Lanza los componentes de la sesión Arasaka sin duplicados.
+# Cada componente: mata SOLO instancias lanzadas con nuestros configs, y relanza si el binario existe.
+BASE="${ARASAKA_HOME:-$HOME/.config/i3-arasaka}"
+
+relaunch() { # relaunch <patrón pkill -f> <comando...>
+  local pat="$1"; shift
+  pkill -u "$UID" -f "$pat" 2>/dev/null
+  command -v "$1" >/dev/null 2>&1 || return 0
+  setsid "$@" >/dev/null 2>&1 &
+}
+
+# Wallpaper (Task 2)
+[ -x "$BASE/bin/arasaka-wallpaper" ] && "$BASE/bin/arasaka-wallpaper" --apply
