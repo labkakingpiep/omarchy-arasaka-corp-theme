@@ -5,12 +5,14 @@ BASE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 
 if command -v xsecurelock >/dev/null 2>&1; then
   export XSECURELOCK_SAVER="$BASE/bin/arasaka-lock-saver"
-  export XSECURELOCK_FONT="Noto Sans Mono:size=18"
+  export XSECURELOCK_FONT="Noto Sans Mono:size=24"
   export XSECURELOCK_AUTH_BACKGROUND_COLOR=black
   export XSECURELOCK_AUTH_FOREGROUND_COLOR='#FB3048'
   export XSECURELOCK_AUTH_WARNING_COLOR='#B81D24'
   export XSECURELOCK_AUTH_TIMEOUT=600        # el cuadro de contraseña no vuelve solo al fondo a los 5 s
   export XSECURELOCK_SHOW_DATETIME=1
+  export XSECURELOCK_SHOW_USERNAME=0         # el usuario ya sale en el fondo (OPERATOR:); el cuadro solo pide la contraseña
+  export XSECURELOCK_SHOW_HOSTNAME=0
   export XSECURELOCK_BURNIN_MITIGATION=0     # no desplazar el cuadro: el fondo lo deja libre en el centro
   exec xsecurelock
 fi

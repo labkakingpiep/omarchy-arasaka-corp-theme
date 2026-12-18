@@ -66,6 +66,8 @@ mkpath() { # mkpath <stub>...
   grep -q '^XSECURELOCK_AUTH_TIMEOUT=600$' "$out"
   grep -q '^XSECURELOCK_SHOW_DATETIME=1$' "$out"
   grep -q '^XSECURELOCK_BURNIN_MITIGATION=0$' "$out"
+  grep -q '^XSECURELOCK_SHOW_USERNAME=0$' "$out"
+  grep -q '^XSECURELOCK_SHOW_HOSTNAME=0$' "$out"
   grep -q '^XSECURELOCK_FONT=.*Mono' "$out"
 }
 
