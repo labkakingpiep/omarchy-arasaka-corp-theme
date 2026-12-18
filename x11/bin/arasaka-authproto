@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Intermediario entre el cuadro de xsecurelock y su módulo de autenticación (authproto_pam).
+
+Reenvía todo tal cual, byte a byte, salvo un cambio: el texto del prompt de contraseña ("Password: ") se
+sustituye por uno vacío, para que el fondo del tema ponga la palabra KEY en su lugar. Nunca interpreta,
+registra ni modifica lo que el usuario escribe (el tráfico cuadro -> módulo real es copia ciega).
+Si el flujo no se entiende, el resto se reenvía sin tocar: nunca impide autenticarse.
+"""
+import os
+import subprocess
+import sys
+import threading
+
+CANDIDATOS = ("/usr/libexec/xsecurelock/authproto_pam", "/usr/lib/xsecurelock/authproto_pam",
+              "/usr/local/libexec/xsecurelock/authproto_pam")
+
+
+def modulo_real():
+    forzado = os.environ.get("ARASAKA_AUTHPROTO_REAL")
+    if forzado:
+        return forzado
+    for c in CANDIDATOS:
+        if os.access(c, os.X_OK):
+            return c
+    return None
+
+
+def copiar_ciego(origen, destino):
+    """cuadro -> módulo real: bytes sin mirar."""
+    while True:
+        datos = os.read(origen, 4096)
+        if not datos:
+            break
+        destino.write(datos)
+        destino.flush()
+    destino.close()
+
+
+def reescribir(buf):
+    """Devuelve (bytes_listos, resto_sin_procesar). Paquete: '<tipo> <largo>\\n<mensaje>\\n'."""
+    salida = bytearray()
+    while buf:
+        fin = buf.find(b"\n")
+        if fin < 0:
+            break
+        cab = buf[:fin].split(b" ")
+        if len(cab) != 2 or len(cab[0]) != 1 or not cab[1].isdigit():
+            salida += buf          # no es un paquete: se reenvía sin tocar
+            return bytes(salida), b""
+        largo = int(cab[1])
+        total = fin + 1 + largo + 1
+        if len(buf) < total:
+            break
+        if cab[0] == b"P":         # prompt de contraseña: texto vacío
+            salida += b"P 0\n\n"
+        else:
+            salida += buf[:total]
+        buf = buf[total:]
+    return bytes(salida), buf
+
+
+def main():
+    if sys.argv[1:] == ["--check"]:      # lo usa arasaka-lock: 0 si el módulo real existe
+        sys.exit(0 if modulo_real() and os.access(modulo_real(), os.X_OK) else 1)
+    real = modulo_real()
+    if real is None or not os.access(real, os.X_OK):
+        print("arasaka-authproto: no encuentro authproto_pam", file=sys.stderr)
+        sys.exit(127)
+    hijo = subprocess.Popen([real] + sys.argv[1:], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    threading.Thread(target=copiar_ciego, args=(0, hijo.stdin), daemon=True).start()
+    pendiente = b""
+    while True:
+        datos = os.read(hijo.stdout.fileno(), 4096)
+        if not datos:
+            break
+        listos, pendiente = reescribir(pendiente + datos)
+        os.write(1, listos)
+    if pendiente:
+        os.write(1, pendiente)
+    sys.exit(hijo.wait())
+
+
+if __name__ == "__main__":
+    main()

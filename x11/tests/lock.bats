@@ -198,3 +198,61 @@ idle() { # idle <entrada-por-stdin>   (cuenta de llamadas en $CALLS)
   "$D/bin/arasaka-lock-bg" --size 1200x800 --user omega --out "$BATS_TEST_TMPDIR/b.png"
   ! cmp -s "$BATS_TEST_TMPDIR/a.png" "$BATS_TEST_TMPDIR/b.png"
 }
+
+# ---------- arasaka-authproto (intermediario que vacía el texto "Password:") ----------
+
+# módulo "real" simulado: imprime los paquetes de $FAKE_OUT, guarda lo que recibe en $FAKE_IN y sale con $FAKE_RC
+mkfake() {
+  cat > "$BATS_TEST_TMPDIR/fakereal" <<'EOS'
+#!/bin/bash
+printf "$FAKE_OUT"
+cat > "$FAKE_IN"
+exit "${FAKE_RC:-0}"
+EOS
+  chmod +x "$BATS_TEST_TMPDIR/fakereal"
+  export ARASAKA_AUTHPROTO_REAL="$BATS_TEST_TMPDIR/fakereal" FAKE_IN="$BATS_TEST_TMPDIR/fake-in"
+}
+
+@test "authproto: el prompt de contraseña sale vacío" {
+  mkfake
+  FAKE_OUT='P 10\nPassword: \n' run "$D/bin/arasaka-authproto" < /dev/null
+  [ "$status" -eq 0 ]
+  [ "$output" = "P 0" ]
+}
+
+@test "authproto: los demás paquetes pasan sin cambios" {
+  mkfake
+  FAKE_OUT='i 5\nhello\ne 3\nbad\n' run "$D/bin/arasaka-authproto" < /dev/null
+  [ "$output" = $'i 5\nhello\ne 3\nbad' ]
+}
+
+@test "authproto: lo que llega del cuadro se reenvía intacto al módulo real" {
+  mkfake
+  printf 'P 6\nsecret\n' | FAKE_OUT='' "$D/bin/arasaka-authproto"
+  [ "$(cat "$FAKE_IN")" = $'P 6\nsecret' ]
+}
+
+@test "authproto: propaga el código de salida del módulo real" {
+  mkfake
+  FAKE_OUT='' FAKE_RC=3 run "$D/bin/arasaka-authproto" < /dev/null
+  [ "$status" -eq 3 ]
+}
+
+@test "authproto: sin módulo real falla con código distinto de 0" {
+  ARASAKA_AUTHPROTO_REAL=/no/existe run "$D/bin/arasaka-authproto" < /dev/null
+  [ "$status" -ne 0 ]
+}
+
+@test "lock: con python3 usa el intermediario como módulo de autenticación" {
+  mkpath xsecurelock python3
+  run env -i PATH="$P" HOME="$HOME" "$D/bin/arasaka-lock"
+  [ "$status" -eq 0 ]
+  grep -q "^XSECURELOCK_AUTHPROTO=$D/bin/arasaka-authproto\$" "$BATS_TEST_TMPDIR/xsecurelock.out"
+}
+
+@test "lock: sin python3 no cambia el módulo de autenticación" {
+  mkpath xsecurelock
+  run env -i PATH="$P" HOME="$HOME" "$D/bin/arasaka-lock"
+  [ "$status" -eq 0 ]
+  ! grep -q '^XSECURELOCK_AUTHPROTO=' "$BATS_TEST_TMPDIR/xsecurelock.out"
+}

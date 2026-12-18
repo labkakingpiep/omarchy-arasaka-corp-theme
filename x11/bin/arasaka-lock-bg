@@ -31,7 +31,7 @@ read -r S BW CX CY < <(awk -v h="$H" -v w="$W" 'BEGIN{ s=h/1080; bw=int(16*s); i
 sc() { awk -v s="$S" -v v="$1" 'BEGIN{ printf "%d", v*s }'; }
 
 # Centro: campo UID (usuario ya escrito) y etiqueta KEY sobre la línea de contraseña de xsecurelock, que dibuja
-# xsecurelock con fuente fija (offsets en px, sin escalar: 'Password:' en CY-60 y la línea de entrada en CY+33).
+# xsecurelock con fuente fija (offsets en px, sin escalar: la línea de entrada en CY+33; el prompt 'Password:' lo vacía arasaka-authproto).
 # el texto del usuario va escapado (% y \ se interpretan en -annotate) y siempre tras "UID"
 safe="${USER_NAME//\\/\\\\}"; safe="${safe//%/%%}"
 
@@ -54,7 +54,7 @@ magick -size "${W}x${H}" xc:black \
     -annotate "+$((CX - 240 - 90))+$((CY - 150))" "UID" \
   -fill "$RED" -annotate "+$((CX - 232))+$((CY - 150))" "${safe}" \
   -stroke "$WHITE" -strokewidth 2 -draw "line $((CX - 240)),$((CY - 112)) $((CX + 256)),$((CY - 112))" \
-  -stroke none -fill "$WHITE" -annotate "+$((CX - 240 - 90))+$((CY + 20))" "KEY" \
+  -stroke none -fill "$WHITE" -annotate "+$((CX - 240 - 90))+$((CY + 3))" "KEY" \
   -gravity SouthEast -font "$JP" -pointsize "$PT_KANJI" -kerning 0 -fill "$WHITE" \
     -annotate "+$(sc 36)+$(sc 36)" "アラサカ社" \
   -stroke "$WHITE" -strokewidth 2 -draw "line $((W - $(sc 36) - $(sc 150) - $(sc 110))),$((H - $(sc 36) - $(sc 16))) $((W - $(sc 36) - $(sc 150) - $(sc 14))),$((H - $(sc 36) - $(sc 16)))" \

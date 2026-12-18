@@ -15,6 +15,10 @@ if command -v xsecurelock >/dev/null 2>&1; then
   export XSECURELOCK_SHOW_USERNAME=0         # el usuario ya sale en el fondo (campo UID); el cuadro solo pide la contraseña
   export XSECURELOCK_SHOW_HOSTNAME=0
   export XSECURELOCK_BURNIN_MITIGATION=0     # no desplazar el cuadro: el fondo lo deja libre en el centro
+  # el intermediario vacía el texto "Password:" (el fondo pone KEY en su lugar); sin python3 o sin módulo real, no se usa
+  if command -v python3 >/dev/null 2>&1 && "$BASE/bin/arasaka-authproto" --check; then
+    export XSECURELOCK_AUTHPROTO="$BASE/bin/arasaka-authproto"
+  fi
   exec xsecurelock
 fi
 
