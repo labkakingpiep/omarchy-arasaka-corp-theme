@@ -7,7 +7,7 @@ everything lives in `~/.config/i3-arasaka/`.
 | Piece | Implementation |
 |---|---|
 | Top bar (workspaces, clock, stats, tray) | eww `bar` (dock, reserves 48px) fed by `i3-msg -t subscribe` |
-| Performance / Battery / Power profile cards | eww `card-sys`, `card-bat`, `card-pwr`; real data via `arasaka-stats`, `arasaka-battery`, `arasaka-power` |
+| Performance / Power profile cards | eww `card-sys`, `card-pwr`; real data via `arasaka-stats`, `arasaka-power` |
 | Wallpaper | `arasaka-wallpaper` composes `backgrounds/00-arasaka-1920x1080.png` to the real monitor size (xrandr) without cropping the logo |
 | Terminal | ghostty with the repo's config, samurai watermark, CRT/HUD shader and GTK CSS (`arasaka-term`) |
 | Transparency | picom (needed to see the "netrunner" status behind ghostty) |
@@ -41,7 +41,6 @@ bats x11/tests
 - Cards are drawn with eww at **1.5x** the logical size of the QML cards (the originals are shown at 2x HiDPI). The CPU card shows one bar per thread.
 - Card animations are poll-based (2s/10s/5s), not QML animations.
 - Cards are override-redirect windows lowered to the bottom (`arasaka-lower`) so tiled windows cover them, as the layer-shell widgets do on Hyprland.
-- No battery on desktops: the Battery card shows "AC POWER - NO BATTERY".
 - Bar icons that depend on Omarchy/Waybar modules are not ported; the bar shows workspaces, clock, CPU, RAM, volume, network and the tray.
 - Ghostty: `window-decoration = none`, `background-opacity = 0.95` and `font-size = 12` are X11 overrides (`x11/ghostty/x11-overrides.conf`).
 - Plymouth/SDDM theming is out of scope (login manager is GDM).

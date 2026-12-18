@@ -18,12 +18,11 @@ $cyan: #5DF4FE; $rose: #D85C60; $text: #FCFCFC; $dim: #A1A9B1; $yellow: #FDF500;
 .ring-wrap { min-width: 90px; min-height: 90px; }
 .ring { min-width: 90px; min-height: 90px; color: $red; background-color: $muted; }
 .ring.hot { color: $yellow; }
-.ring.bat { color: $crimson; }
 .ring-big { color: $text; font-size: 17px; font-weight: bold; }
 .ring-cap { color: $cyan; font-size: 11px; letter-spacing: 1px; }
 
-.cpu-row, .bat-row { margin-bottom: 8px; }
-.cpu-col, .bat-col { margin-left: 18px; }
+.cpu-row { margin-bottom: 8px; }
+.cpu-col { margin-left: 18px; }
 .m-label { color: $rose; font-size: 12px; font-weight: bold; letter-spacing: 1.5px; }
 .m-detail { color: $cyan; font-size: 12px; margin-right: 6px; }
 .m-value { color: $text; font-size: 14px; font-weight: bold; }
@@ -42,10 +41,7 @@ $cyan: #5DF4FE; $rose: #D85C60; $text: #FCFCFC; $dim: #A1A9B1; $yellow: #FDF500;
 .bar progress { min-height: 5px; background-color: $red; }
 .bar.swap progress { background-color: $crimson; }
 .bar.gpu progress { background-color: $cyan; }
-.bat-bar { margin-top: 6px; }
 
-.bat-time { color: $text; font-size: 18px; font-weight: bold; }
-.bat-cap { color: $dim; font-size: 11px; letter-spacing: 2px; margin-bottom: 4px; }
 
 .prof-row { margin-top: 6px; }
 .prof { border: 1px solid $sel; background-color: #100C18; padding: 8px 4px; margin-right: 6px; }

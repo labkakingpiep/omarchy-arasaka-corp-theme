@@ -1,11 +1,11 @@
 #!/usr/bin/env bats
 ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
-@test "eww.yuck define las tres ventanas de carta a 400px de ancho" {
-  for w in card-sys card-bat card-pwr; do
+@test "eww.yuck define las dos ventanas de carta a 400px de ancho" {
+  for w in card-sys card-pwr; do
     grep -q "(defwindow $w " "$ROOT/x11/eww/eww.yuck"
   done
-  [ "$(grep -c 'width "400px"' "$ROOT/x11/eww/eww.yuck")" -ge 3 ]
+  [ "$(grep -c 'width "400px"' "$ROOT/x11/eww/eww.yuck")" -ge 2 ]
 }
 
 @test "install despliega eww y los assets HUD (incluida la esquina BR rotada)" {
@@ -23,7 +23,7 @@ ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 }
 
 @test "las cartas no las gestiona i3 (wm-ignore) para quedar detrás de las ventanas" {
-  [ "$(grep -c ':wm-ignore true' "$ROOT/x11/eww/eww.yuck")" -ge 3 ]
+  [ "$(grep -c ':wm-ignore true' "$ROOT/x11/eww/eww.yuck")" -ge 2 ]
 }
 
 @test "autostart baja las cartas al fondo tras abrirlas (arasaka-lower)" {

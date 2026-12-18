@@ -73,25 +73,6 @@
             :value {stats.gpu.pct != "null" ? "${stats.gpu.pct}%" : "—"} :detail ""
             :pct {stats.gpu.pct} :kind "gpu")))
 
-;; ---------- Battery ----------
-(defwidget bat-card []
-  (card :code "PWR" :height 218
-    (head :glyph "󰁹" :title "BATTERY"
-          :sub {battery.present ? "${battery.state == 'discharging' ? 'ON BATTERY' : (battery.state == 'charging' ? 'CHARGING' : 'ON AC')} · ${battery.cycles} CYCLES" : "AC POWER · NO BATTERY"})
-    (box :space-evenly false :class "bat-row"
-      (overlay :class "ring-wrap" :width 90 :height 90
-        (circular-progress :class "ring bat" :value {battery.pct} :thickness 9 :start-at 75 :clockwise true)
-        (box :orientation "v" :space-evenly false :halign "center" :valign "center"
-          (label :class "ring-big" :text {battery.present ? "${battery.pct}%" : "AC"})
-          (label :class "ring-cap" :text {battery.present ? "LEFT" : "POWER"})))
-      (box :orientation "v" :space-evenly false :class "bat-col" :valign "center"
-        (label :class "bat-time" :xalign 0 :text {battery.remaining != "" ? battery.remaining : (battery.present ? "—" : "Plugged in")})
-        (label :class "bat-cap" :xalign 0 :text "REMAINING")
-        (box :space-evenly false
-          (label :class "m-label" :text "DRAW ")
-          (label :class "m-detail" :text "${battery.watts > 0 ? '-' : ''}${battery.watts} W"))))
-    (progress :class "bar bat-bar" :orientation "h" :value {battery.pct})))
-
 ;; ---------- Power profile ----------
 (defwidget prof [id glyph label]
   (eventbox :class "prof-eb" :hexpand true :cursor "pointer"
@@ -146,9 +127,6 @@
 (defwindow card-sys :monitor 0 :stacking "bg" :windowtype "desktop" :wm-ignore true :focusable false
   :geometry (geometry :x "42px" :y "80px" :width "400px" :height "298px" :anchor "top left")
   (sys-card))
-(defwindow card-bat :monitor 0 :stacking "bg" :windowtype "desktop" :wm-ignore true :focusable false
-  :geometry (geometry :x "42px" :y "396px" :width "400px" :height "218px" :anchor "top left")
-  (bat-card))
 (defwindow card-pwr :monitor 0 :stacking "bg" :windowtype "desktop" :wm-ignore true :focusable false
-  :geometry (geometry :x "42px" :y "632px" :width "400px" :height "185px" :anchor "top left")
+  :geometry (geometry :x "42px" :y "396px" :width "400px" :height "185px" :anchor "top left")
   (pwr-card))

@@ -162,6 +162,9 @@ bindsym --release Mod1+p exec --no-startup-id flameshot gui
 # --- Arasaka (paleta del repo): colores de ventanas ---
 default_border pixel 2
 default_floating_border pixel 2
+
+# El foco sigue al mouse (como en el i3 personal): pasar el cursor enfoca y enciende el borde
+focus_follows_mouse yes
 #                       borde    fondo    texto    indicador hijo
 client.focused          #FB3048  #5A1A22  #FCFCFC  #FB3048   #FB3048
 client.focused_inactive #B81D24  #331319  #D85C60  #B81D24   #B81D24
