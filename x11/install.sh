@@ -32,4 +32,6 @@ for d in eww picom kitty dunst rofi saver ghostty; do
     rel="${f#$SRC/}"; mkdir -p "$DEST/$(dirname "$rel")"; put "$f" "$DEST/$rel"
   done < <(find "$SRC/$d" -type f -print0)
 done
+mkdir -p "$DEST/backgrounds"
+put "$SRC/../backgrounds/00-arasaka-1920x1080.png" "$DEST/backgrounds/00-arasaka-1920x1080.png"
 echo "Instalado en $DEST"

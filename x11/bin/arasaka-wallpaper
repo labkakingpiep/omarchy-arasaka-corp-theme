@@ -1,0 +1,48 @@
+#!/bin/bash
+# Compone el wallpaper Arasaka al tamaño del monitor sin recortar logo ni circuitos.
+# Uso: arasaka-wallpaper [--size WxH] [--out FILE] [--apply]
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BASE="${ARASAKA_HOME:-$HERE/..}"
+SRC=""
+for c in "$BASE/backgrounds/00-arasaka-1920x1080.png" "$HERE/../../backgrounds/00-arasaka-1920x1080.png"; do
+  [ -f "$c" ] && SRC="$c" && break
+done
+[ -n "$SRC" ] || { echo "arasaka-wallpaper: no encuentro 00-arasaka-1920x1080.png" >&2; exit 1; }
+
+SIZE=""; OUT="${XDG_CACHE_HOME:-$HOME/.cache}/arasaka/wallpaper.png"; APPLY=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --size)  SIZE="$2"; shift 2 ;;
+    --out)   OUT="$2"; shift 2 ;;
+    --apply) APPLY=1; shift ;;
+    *) echo "uso: $0 [--size WxH] [--out FILE] [--apply]" >&2; exit 2 ;;
+  esac
+done
+
+if [ -z "$SIZE" ]; then
+  command -v xrandr >/dev/null || { echo "arasaka-wallpaper: falta xrandr y no se dio --size" >&2; exit 1; }
+  SIZE=$(xrandr --current | awk '/ primary /{for(i=1;i<=NF;i++) if($i ~ /^[0-9]+x[0-9]+\+/){sub(/\+.*/,"",$i); print $i; exit}}')
+  [ -n "$SIZE" ] || SIZE=$(xrandr --current | awk '/ connected/{for(i=1;i<=NF;i++) if($i ~ /^[0-9]+x[0-9]+\+/){sub(/\+.*/,"",$i); print $i; exit}}')
+  [ -n "$SIZE" ] || { echo "arasaka-wallpaper: xrandr no devolvió monitor" >&2; exit 1; }
+fi
+W=${SIZE%x*}; H=${SIZE#*x}
+mkdir -p "$(dirname "$OUT")"
+
+# ancho tras escalar por altura (origen 1920x1080)
+SW=$(( 1920 * H / 1080 ))
+if [ "$W" -le "$SW" ]; then
+  # 16:9 o más alto: cubrir y recortar al centro
+  magick "$SRC" -resize "${W}x${H}^" -gravity center -extent "${W}x${H}" "$OUT"
+else
+  # ultrawide: partir en x=700 (zona vacía) y estirar esa columna para cubrir el ancho extra
+  SX=$(( 700 * H / 1080 )); EXTRA=$(( W - SW ))
+  magick "$SRC" -resize "x${H}" -write mpr:full +delete \
+    \( mpr:full -crop "${SX}x${H}+0+0" +repage \) \
+    \( mpr:full -crop "1x${H}+${SX}+0" +repage -filter point -resize "$((EXTRA + 1))x${H}!" \) \
+    \( mpr:full -crop "$((SW - SX))x${H}+${SX}+0" +repage \) \
+    +append -crop "${W}x${H}+0+0" +repage "$OUT"
+fi
+
+[ "$APPLY" -eq 1 ] && feh --no-fehbg --image-bg '#14101F' --bg-fill "$OUT"
+exit 0
