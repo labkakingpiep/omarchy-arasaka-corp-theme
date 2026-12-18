@@ -61,7 +61,12 @@ put "$SRC/../ghostty/shaders/arasaka-hud.glsl" "$DEST/ghostty/shaders/arasaka-hu
 tmp=$(mktemp)
 sed "s#__CONFIG_DIR__#$DEST/ghostty#g" "$SRC/../ghostty/gtk-arasaka.css" > "$tmp"; put "$tmp" "$DEST/ghostty/gtk-arasaka.css"
 { sed "s#__CONFIG_DIR__#$DEST/ghostty#g" "$SRC/../ghostty/config"; cat "$SRC/ghostty/x11-overrides.conf"; } > "$tmp"
-put "$tmp" "$DEST/ghostty/config"; rm -f "$tmp"
+put "$tmp" "$DEST/ghostty/config"
+
+# screensaver: logo del repo + .xscreensaver aislado (HOME de la sesión = $DEST/xshome)
+put "$SRC/../screensaver/screensaver.txt" "$DEST/screensaver.txt"
+mkdir -p "$DEST/xshome"
+sed "s#@DEST@#$DEST#g" "$SRC/saver/xscreensaver.in" > "$tmp"; put "$tmp" "$DEST/xshome/.xscreensaver"; rm -f "$tmp"
 
 # assets de eww: SVG de omawidgets + esquina inferior derecha (hud-corner rotada 180°)
 mkdir -p "$DEST/eww/assets"
