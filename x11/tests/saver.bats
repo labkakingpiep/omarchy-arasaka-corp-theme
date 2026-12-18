@@ -42,3 +42,9 @@ setup() { D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/install.sh" --dest "$D" >/dev/null
   [ -n "$logo" ]
   [ -f "$logo" ]
 }
+
+@test "arasaka-saver redimensiona la terminal al tamaño de la ventana de xscreensaver (no 80x24)" {
+  grep -q 'allowWindowOps: true' "$D/bin/arasaka-saver"
+  grep -q '033\[16t' "$D/bin/arasaka-saver"
+  grep -q '033\[8;' "$D/bin/arasaka-saver"
+}
