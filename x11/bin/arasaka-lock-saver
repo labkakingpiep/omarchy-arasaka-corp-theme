@@ -3,8 +3,8 @@
 #   animación: el logo ARASAKA armándose con tte (arasaka-saver), mientras la pantalla está bloqueada e inactiva;
 #   login:     el fondo UID/KEY (lock-bg.png), mientras el cuadro de contraseña está abierto.
 # xsecurelock no avisa al saver cuando abre el cuadro: lo avisa arasaka-authproto con señales
-#   USR1 = se abrió el cuadro (pasar a login), USR2 = se cerró (volver a la animación tras una pequeña demora,
-#   para no parpadear si el cuadro se reabre al reintentar la contraseña).
+#   USR1 = se abrió el cuadro (pasar a login), USR2 = se cerró con Escape o por tiempo (volver a la animación; la demora
+#   ARASAKA_LOCK_RETURN_SECS es 0: con una clave errónea el cuadro no se cierra, así que no hay parpadeo que evitar).
 # Si falta el PNG o python3, el login se queda en negro: el bloqueo sigue activo igualmente.
 BASE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 [ -n "$XSCREENSAVER_WINDOW" ] || { echo "arasaka-lock-saver: ejecutar desde xsecurelock (falta XSCREENSAVER_WINDOW)" >&2; exit 1; }
@@ -13,7 +13,7 @@ export XSCREENSAVER_WINDOW
 PIDFILE="${ARASAKA_LOCK_PIDFILE:-${XDG_RUNTIME_DIR:-/tmp}/arasaka-lock-saver.pid}"
 ANIM="${ARASAKA_LOCK_ANIM:-$BASE/bin/arasaka-saver}"
 LOGIN="$ARASAKA_LOCK_LOGIN"
-RETURN="${ARASAKA_LOCK_RETURN_SECS:-2}"
+RETURN="${ARASAKA_LOCK_RETURN_SECS:-0}"
 child=""; mode=""; want="anim"; return_at=""
 
 stop_child() {   # cada vista va en su propia sesión para poder matar también al xterm/tte que lanza

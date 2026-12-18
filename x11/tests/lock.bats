@@ -94,7 +94,7 @@ saver_up() {
     chmod +x "$BATS_TEST_TMPDIR/$n"
   done
   export ARASAKA_LOCK_PIDFILE="$BATS_TEST_TMPDIR/saver.pid" ARASAKA_LOCK_ANIM="$BATS_TEST_TMPDIR/anim" \
-         ARASAKA_LOCK_LOGIN="$BATS_TEST_TMPDIR/login" ARASAKA_LOCK_RETURN_SECS=1
+         ARASAKA_LOCK_LOGIN="$BATS_TEST_TMPDIR/login" ARASAKA_LOCK_RETURN_SECS="${RETSECS-1}"
   XSCREENSAVER_WINDOW=0x123 "$D/bin/arasaka-lock-saver" & SP=$!
 }
 waitfor() { for _ in $(seq 60); do grep -q "$1" "$M" && return 0; sleep 0.1; done; return 1; }
@@ -119,6 +119,13 @@ teardown() { [ -n "$SP" ] && kill "$SP" 2>/dev/null; wait 2>/dev/null; true; }
   kill -USR1 "$SP"; waitfor "^login "
   kill -USR2 "$SP"; for _ in $(seq 60); do [ "$(count anim)" -ge 2 ] && break; sleep 0.1; done
   [ "$(count anim)" -ge 2 ]; ! alive login
+}
+
+@test "saver: por defecto Escape (USR2) devuelve la animación sin esperar" {
+  RETSECS= saver_up; waitfor "^anim "
+  kill -USR1 "$SP"; waitfor "^login "
+  kill -USR2 "$SP"; for _ in $(seq 8); do [ "$(count anim)" -ge 2 ] && break; sleep 0.1; done
+  [ "$(count anim)" -ge 2 ]
 }
 
 @test "saver: USR2 y USR1 seguidos (reintento de contraseña) no relanzan la animación" {

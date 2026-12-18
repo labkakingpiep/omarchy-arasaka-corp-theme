@@ -34,7 +34,7 @@ The session entry (`/usr/share/xsessions/*.desktop`) must point to `/usr/local/b
 
 - `x11/install.sh` generates `~/.config/i3-arasaka/lock-bg.png` at the real monitor size (xrandr). After changing resolution, run `x11/install.sh` again (or `bin/arasaka-lock-bg --out ~/.config/i3-arasaka/lock-bg.png`). `ARASAKA_LOCK_SIZE=WxH` forces a size.
 - `bin/arasaka-authproto` sits between the xsecurelock dialog and `authproto_pam`: it forwards everything byte for byte and only blanks the "Password:" prompt text so the background can show `KEY` there. It is skipped if python3 or the real module is missing.
-- While locked and idle, the saver shows the ASCII logo animation (`arasaka-saver`); when the password dialog opens, `arasaka-authproto` signals `arasaka-lock-saver` (USR1) and the UID/KEY background replaces it; USR2 brings the animation back after the dialog closes.
+- While locked and idle, the saver shows the ASCII logo animation (`arasaka-saver`); when the password dialog opens, `arasaka-authproto` signals `arasaka-lock-saver` (USR1) and the UID/KEY background replaces it; USR2 brings the animation back right away when the dialog closes (Escape or timeout).
 - If the background cannot be drawn (no PNG, no GTK) the lock stays active with a black screen: it never unlocks by failing. If `xsecurelock` is missing it falls back to `i3lock`.
 - `ARASAKA_IDLE_LOCK_SECS` (default 300) sets how long after the screensaver starts the screen locks. xscreensaver's own lock is disabled (`lock: False`).
 
