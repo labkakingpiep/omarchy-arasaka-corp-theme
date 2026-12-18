@@ -1,5 +1,5 @@
 // Arasaka-Corp HUD shader para Ghostty (X11, estático): viñeta + esquinas que indican el foco.
-// Sin barrido ni pulso: no depende de iTime, así que no hace falta redibujar cada fotograma.
+// Sin barrido ni pulso: solo el texto netrunner usa iTime (se apaga a los 15 s); con la animación desactivada no se redibuja cada fotograma.
 // Colors matched to ~/.config/omarchy/themes/arasaka-corp/colors.toml
 
 
@@ -64,8 +64,10 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
         float t = netrunnerText(fragCoord, res, tail);
         if (t > 0.0) {
             vec3 tint = mix(vec3(0.847, 0.361, 0.376), vec3(0.365, 0.957, 0.996), tail); // #D85C60 / #5DF4FE
-            color = mix(color, tint, 0.92);
-            outAlpha = max(outAlpha, 0.92);
+            // visible los primeros 15 s y se desvanece hasta los 16 s (se aprecia en el primer redibujado posterior)
+            float fade = 0.92 * (1.0 - smoothstep(15.0, 16.0, iTime));
+            color = mix(color, tint, fade);
+            outAlpha = max(outAlpha, fade);
         }
     }
 

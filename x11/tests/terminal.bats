@@ -51,3 +51,7 @@ setup() { export ARASAKA_LOCK_SIZE=640x180; D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/
   # el CSS del repo (Hyprland) no se toca
   grep -q 'netrunner-status.png' "$ROOT/ghostty/gtk-arasaka.css"
 }
+
+@test "shader: el texto netrunner depende de iTime con fundido de 15 a 16 s" {
+  grep -q 'smoothstep(15.0, 16.0, iTime)' "$D/ghostty/shaders/arasaka-hud.glsl"
+}
