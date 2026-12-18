@@ -32,3 +32,13 @@ setup() { D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/install.sh" --dest "$D" >/dev/null
   [[ "$D/xshome/.xscreensaver" != "$HOME/.xscreensaver" ]]
   grep -q 'xshome' "$ROOT/x11/i3/config"
 }
+
+@test "arasaka-saver encuentra el logo aunque xscreensaver cambie HOME (xshome)" {
+  stub="$BATS_TEST_TMPDIR/stub"; mkdir -p "$stub"
+  printf '#!/bin/bash\nprintf "%%s\\n" "$@" > "%s/args"\n' "$BATS_TEST_TMPDIR" > "$stub/xterm"; chmod +x "$stub/xterm"
+  run env -u ARASAKA_HOME HOME="$D/xshome" XSCREENSAVER_WINDOW=1 PATH="$stub:$PATH" "$D/bin/arasaka-saver"
+  [ "$status" -eq 0 ]
+  logo="$(grep -o -- '-i "[^"]*"' "$BATS_TEST_TMPDIR/args" | head -1 | sed 's/^-i "//; s/"$//')"
+  [ -n "$logo" ]
+  [ -f "$logo" ]
+}
