@@ -54,4 +54,8 @@ for d in eww picom kitty dunst rofi saver ghostty; do
 done
 mkdir -p "$DEST/backgrounds"
 put "$SRC/../backgrounds/00-arasaka-1920x1080.png" "$DEST/backgrounds/00-arasaka-1920x1080.png"
+# assets de eww: SVG de omawidgets + esquina inferior derecha (hud-corner rotada 180°)
+mkdir -p "$DEST/eww/assets"
+for f in hud-corner hud-divider arasaka-crest; do put "$SRC/../omawidgets/assets/$f.svg" "$DEST/eww/assets/$f.svg"; done
+sed -e 's#<path#<g transform="rotate(180 8 8)"><path#' -e 's#</svg>#</g></svg>#' "$SRC/../omawidgets/assets/hud-corner.svg" > "$DEST/eww/assets/hud-corner-br.svg"
 echo "Instalado en $DEST"

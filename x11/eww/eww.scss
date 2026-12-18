@@ -1,0 +1,58 @@
+// Paleta de colors.toml / ArasakaTheme.qml
+$bg: #14101F; $muted: #331319; $sel: #5A1A22; $crimson: #B81D24; $red: #FB3048;
+$cyan: #5DF4FE; $rose: #D85C60; $text: #FCFCFC; $dim: #A1A9B1; $yellow: #FDF500;
+
+* { all: unset; font-family: "JetBrainsMono Nerd Font"; }
+
+.card { background-color: $bg; border: 1px solid $crimson; padding: 16px 23px 16px 23px; }
+.corner { margin: 3px; }
+.tag { margin: 6px 10px 0 0; opacity: 0.65; }
+.tag-text { color: $rose; font-size: 10px; font-weight: bold; letter-spacing: 1.5px; margin-right: 6px; }
+
+.head { margin-bottom: 8px; }
+.glyph { color: $red; font-size: 15px; margin-right: 12px; }
+.title { color: $text; font-size: 17px; font-weight: bold; letter-spacing: 3px; }
+.sub { color: $rose; font-size: 11px; letter-spacing: 2.5px; }
+.divider { margin-top: 6px; background-image: linear-gradient(to right, rgba(251,48,72,0.95) 0%, rgba(184,29,36,0.7) 35%, rgba(93,244,254,0.45) 70%, rgba(93,244,254,0) 100%); }
+
+.ring-wrap { min-width: 90px; min-height: 90px; }
+.ring { min-width: 90px; min-height: 90px; color: $red; background-color: $muted; }
+.ring.hot { color: $yellow; }
+.ring.bat { color: $crimson; }
+.ring-big { color: $text; font-size: 17px; font-weight: bold; }
+.ring-cap { color: $cyan; font-size: 11px; letter-spacing: 1px; }
+
+.cpu-row, .bat-row { margin-bottom: 8px; }
+.cpu-col, .bat-col { margin-left: 18px; }
+.m-label { color: $rose; font-size: 12px; font-weight: bold; letter-spacing: 1.5px; }
+.m-detail { color: $cyan; font-size: 12px; margin-right: 6px; }
+.m-value { color: $text; font-size: 14px; font-weight: bold; }
+.freq { color: $cyan; font-size: 11px; margin-top: 2px; }
+
+.hist { min-height: 22px; margin-top: 4px; }
+.hbar { min-width: 4px; margin-right: 2px; background-color: #1AC5B0; }
+.cores { margin-top: 3px; }
+.corebar { min-width: 16px; min-height: 16px; margin-right: 2px; background-color: $muted; }
+.corebar trough { min-height: 16px; min-width: 16px; background-color: $muted; }
+.corebar progress { background-color: $cyan; min-width: 16px; }
+
+.metric { margin-top: 3px; }
+.bar { min-height: 5px; margin-top: 4px; }
+.bar trough { min-height: 5px; background-color: $muted; }
+.bar progress { min-height: 5px; background-color: $red; }
+.bar.swap progress { background-color: $crimson; }
+.bar.gpu progress { background-color: $cyan; }
+.bat-bar { margin-top: 6px; }
+
+.bat-time { color: $text; font-size: 18px; font-weight: bold; }
+.bat-cap { color: $dim; font-size: 11px; letter-spacing: 2px; margin-bottom: 4px; }
+
+.prof-row { margin-top: 6px; }
+.prof { border: 1px solid $sel; background-color: #100C18; padding: 8px 4px; margin-right: 6px; }
+.prof-eb:last-child .prof { margin-right: 0; }
+.prof.active { border: 2px solid $red; background-color: $sel; }
+.prof-glyph { color: $rose; font-size: 14px; }
+.prof.active .prof-glyph { color: $cyan; }
+.prof-label { color: $rose; font-size: 11px; letter-spacing: 2px; margin-top: 3px; }
+.prof.active .prof-label { color: $text; font-weight: bold; }
+.prof-desc { color: $cyan; font-size: 12px; margin-top: 8px; }
