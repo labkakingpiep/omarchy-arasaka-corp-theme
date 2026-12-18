@@ -70,3 +70,13 @@ vertical de versión y `アラサカ社` abajo a la derecha.
 ## Lo que queda al implementador
 Medidas exactas, espaciado de letras, nombres de variables de xsecurelock verificados contra su
 página `man` instalada, texto de los mensajes del diálogo y el detalle del vigilante de inactividad.
+
+## Cambios posteriores a la aprobación (pedidos por el usuario durante la implementación)
+
+El diseño aprobado se ajustó así; manda esta sección sobre el texto de arriba donde haya diferencias:
+
+- **Dos vistas en el bloqueo.** Bloqueada e inactiva, la pantalla muestra la animación ASCII del logo (`arasaka-saver`, tte). Al abrirse el cuadro de contraseña pasa al fondo de login `lock-bg.png`; con Escape (o por tiempo) vuelve la animación. `arasaka-lock-saver` alterna las vistas y `arasaka-authproto` le avisa con USR1/USR2.
+- **Login tipo UID/KEY.** El fondo trae `UID` con el usuario escrito y subrayado, y `KEY` alineado con la línea de contraseña. El cuadro de xsecurelock no muestra fecha, teclado, usuario ni host, y `arasaka-authproto` vacía el texto "Password:" (reenvía todo lo demás byte a byte). No existe la línea `OPERATOR:` del diseño original.
+- **El saver no usa `display -window` ni `Gtk.Plug`** (no pintan en la ventana de xsecurelock): `arasaka-lock-plug.py` reparenta una ventana GTK dentro de ella.
+- **`arasaka-lock` desactiva xscreensaver** antes de bloquear: activo, retiene teclado y mouse y xsecurelock no puede agarrarlos (`loginctl lock-session` y bloqueo por inactividad).
+- **Shift+Tab** pasa al panel siguiente solo cuando hay divisiones (`performable:`); no hay atajo al panel anterior.
