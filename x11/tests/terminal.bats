@@ -55,3 +55,12 @@ setup() { export ARASAKA_LOCK_SIZE=640x180; D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/
 @test "shader: el texto netrunner depende de iTime con fundido de 15 a 16 s" {
   grep -q 'smoothstep(15.0, 16.0, iTime)' "$D/ghostty/shaders/arasaka-hud.glsl"
 }
+
+@test "ghostty: atajos de división estilo Terminator" {
+  c="$D/ghostty/config"
+  for k in ctrl+shift+o=new_split:down ctrl+shift+e=new_split:right ctrl+shift+x=toggle_split_zoom \
+           alt+arrow_up=goto_split:up alt+arrow_down=goto_split:down alt+arrow_left=goto_split:left alt+arrow_right=goto_split:right; do
+    grep -qx "keybind = $k" "$c" || { echo "falta keybind = $k"; return 1; }
+  done
+  grep -q 'resize_split' "$c"          # se conservan las del repo
+}
