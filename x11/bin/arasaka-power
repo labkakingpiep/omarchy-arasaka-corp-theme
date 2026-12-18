@@ -1,0 +1,18 @@
+#!/bin/bash
+# arasaka-power get|set <saver|balanced|performance>. Env de prueba: ARASAKA_PPCTL.
+PP="${ARASAKA_PPCTL:-powerprofilesctl}"
+case "${1:-}" in
+  get)
+    command -v "$PP" >/dev/null 2>&1 || { echo unavailable; exit 0; }
+    case "$("$PP" get 2>/dev/null)" in
+      power-saver) echo saver ;; balanced) echo balanced ;; performance) echo performance ;; *) echo unavailable ;;
+    esac ;;
+  set)
+    case "${2:-}" in
+      saver) p=power-saver ;; balanced|performance) p=$2 ;;
+      *) echo "perfil inválido: ${2:-}" >&2; exit 2 ;;
+    esac
+    command -v "$PP" >/dev/null 2>&1 || exit 1
+    exec "$PP" set "$p" ;;
+  *) echo "uso: $0 get|set <saver|balanced|performance>" >&2; exit 2 ;;
+esac

@@ -1,0 +1,184 @@
+# i3 config file (v4)
+#
+# Please see https://i3wm.org/docs/userguide.html for a complete reference!
+#
+# This config file uses keycodes (bindsym) and was written for the QWERTY
+# layout.
+#
+# To get a config file with the same key positions, but for your current
+# layout, use the i3-config-wizard
+#
+
+# Font for window titles. Will also be used by the bar unless a different font
+# is used in the bar {} block below.
+font pango:JetBrains Mono 10
+
+# This font is widely installed, provides lots of unicode glyphs, right-to-left
+# text rendering and scalability on retina/hidpi displays (thanks to pango).
+#font pango:DejaVu Sans Mono 8
+
+# Start XDG autostart .desktop files using dex. See also
+# https://wiki.archlinux.org/index.php/XDG_Autostart
+exec --no-startup-id dex --autostart --environment i3
+
+# The combination of xss-lock, nm-applet and pactl is a popular choice, so
+# they are included here as an example. Modify as you see fit.
+
+# xss-lock grabs a logind suspend inhibit lock and will use i3lock to lock the
+# screen before suspend. Use loginctl lock-session to lock your screen.
+exec --no-startup-id env HOME=$HOME/.config/i3-arasaka/xshome xscreensaver --no-splash
+exec --no-startup-id xss-lock --transfer-sleep-lock -- xscreensaver-command -lock
+
+# NetworkManager is the most popular way to manage wireless networks on Linux,
+# and nm-applet is a desktop environment-independent system tray GUI for it.
+exec --no-startup-id nm-applet
+
+# --- Atajos: los mismos que el i3 personal (Super = Mod4) ---
+set $mod Mod4
+
+# Volumen (PipeWire)
+set $volup   wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ && killall -USR1 i3status
+set $voldown wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && killall -USR1 i3status
+set $volmute wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle && killall -USR1 i3status
+bindsym XF86AudioRaiseVolume exec --no-startup-id $volup
+bindsym XF86AudioLowerVolume exec --no-startup-id $voldown
+bindsym XF86AudioMute exec --no-startup-id $volmute
+bindsym XF86AudioMicMute exec --no-startup-id pactl set-source-mute @DEFAULT_SOURCE@ toggle
+bindsym $mod+plus exec --no-startup-id $volup
+bindsym $mod+minus exec --no-startup-id $voldown
+bindsym $mod+Shift+m exec --no-startup-id $volmute
+bindsym $mod+p exec pavucontrol
+
+floating_modifier $mod
+tiling_drag modifier titlebar
+
+# Terminal y lanzador (con config/tema Arasaka)
+bindsym $mod+Return exec $HOME/.config/i3-arasaka/bin/arasaka-term
+bindsym $mod+d exec --no-startup-id rofi -show drun -theme $HOME/.config/i3-arasaka/rofi/arasaka.rasi
+bindsym $mod+Shift+d exec --no-startup-id rofi -show run -theme $HOME/.config/i3-arasaka/rofi/arasaka.rasi
+bindsym $mod+Tab exec --no-startup-id rofi -show window -theme $HOME/.config/i3-arasaka/rofi/arasaka.rasi
+bindsym $mod+Shift+q kill
+
+# Foco y movimiento (vim + flechas)
+bindsym $mod+h focus left
+bindsym $mod+j focus down
+bindsym $mod+k focus up
+bindsym $mod+l focus right
+bindsym $mod+Left focus left
+bindsym $mod+Down focus down
+bindsym $mod+Up focus up
+bindsym $mod+Right focus right
+bindsym $mod+Shift+h move left
+bindsym $mod+Shift+j move down
+bindsym $mod+Shift+k move up
+bindsym $mod+Shift+l move right
+bindsym $mod+Shift+Left move left
+bindsym $mod+Shift+Down move down
+bindsym $mod+Shift+Up move up
+bindsym $mod+Shift+Right move right
+
+# Division y layouts
+bindsym $mod+b split h
+bindsym $mod+v split v
+bindsym $mod+f fullscreen toggle
+bindsym $mod+s layout stacking
+bindsym $mod+w layout tabbed
+bindsym $mod+e layout toggle split
+bindsym $mod+Shift+space floating toggle
+bindsym $mod+space focus mode_toggle
+bindsym $mod+a focus parent
+
+# Modo "enfoque centrado" (márgenes laterales grandes en el ultrawide)
+bindsym $mod+z gaps horizontal current toggle 1100
+bindsym $mod+Shift+z gaps horizontal current set 600; gaps top current set 80; gaps bottom current set 8
+bindsym $mod+Ctrl+z gaps outer current set 8
+
+# Agrandar/achicar solo la ventana enfocada usando el margen lateral
+bindsym $mod+g exec --no-startup-id ~/.config/i3/scripts/agrandar-ventana.sh grow
+bindsym $mod+Shift+g exec --no-startup-id ~/.config/i3/scripts/agrandar-ventana.sh shrink
+
+# Escritorios
+set $ws1 "1"
+set $ws2 "2"
+set $ws3 "3"
+set $ws4 "4"
+set $ws5 "5"
+set $ws6 "6"
+set $ws7 "7"
+set $ws8 "8"
+bindsym $mod+1 workspace $ws1
+bindsym $mod+2 workspace $ws2
+bindsym $mod+3 workspace $ws3
+bindsym $mod+4 workspace $ws4
+bindsym $mod+5 workspace $ws5
+bindsym $mod+6 workspace $ws6
+bindsym $mod+7 workspace $ws7
+bindsym $mod+8 workspace $ws8
+bindsym $mod+Shift+1 move container to workspace $ws1
+bindsym $mod+Shift+2 move container to workspace $ws2
+bindsym $mod+Shift+3 move container to workspace $ws3
+bindsym $mod+Shift+4 move container to workspace $ws4
+bindsym $mod+Shift+5 move container to workspace $ws5
+bindsym $mod+Shift+6 move container to workspace $ws6
+bindsym $mod+Shift+7 move container to workspace $ws7
+bindsym $mod+Shift+8 move container to workspace $ws8
+
+# Redimensionar
+mode "resize" {
+    bindsym h resize shrink width 40 px or 4 ppt
+    bindsym l resize grow width 40 px or 4 ppt
+    bindsym k resize shrink height 40 px or 4 ppt
+    bindsym j resize grow height 40 px or 4 ppt
+    bindsym Return mode "default"
+    bindsym Escape mode "default"
+}
+bindsym $mod+r mode "resize"
+
+# Sistema
+bindsym $mod+Shift+c reload
+bindsym $mod+Shift+r restart
+bindsym $mod+Escape exec --no-startup-id xscreensaver-command -lock
+bindsym --release Ctrl+Mod1+l exec --no-startup-id xscreensaver-command -lock
+bindsym $mod+Shift+e exec "i3-nagbar -t warning -m 'Salir de i3?' -B 'Si, salir' 'i3-msg exit'"
+bindsym Print exec sh -c 'mkdir -p ~/Pictures/capturas && maim -s ~/Pictures/capturas/$(date +%F_%H%M%S).png'
+bindsym --release Shift+Print exec sh -c 'mkdir -p ~/Pictures/capturas && maim ~/Pictures/capturas/$(date +%F_%H%M%S).png'
+bindsym $mod+m exec rofi -e "$(cat ~/atajos-i3.txt)"
+bindsym Mod1+Tab exec --no-startup-id ~/.config/i3/scripts/ciclar-ventanas.sh
+bindsym --release Mod1+p exec --no-startup-id flameshot gui
+
+# (la barra superior es eww: ver bin/arasaka-autostart)
+
+#######################################################################
+# automatically start i3-config-wizard to offer the user to create a
+# keysym-based config which used their favorite modifier (alt or windows)
+#
+# i3-config-wizard will not launch if there already is a config file
+# in ~/.config/i3/config (or $XDG_CONFIG_HOME/i3/config if set) or
+# ~/.i3/config.
+#
+# Please remove the following exec line:
+#######################################################################
+
+# --- Arasaka (paleta del repo): colores de ventanas ---
+default_border pixel 2
+default_floating_border pixel 2
+
+# El foco sigue al mouse (como en el i3 personal): pasar el cursor enfoca y enciende el borde
+focus_follows_mouse yes
+#                       borde    fondo    texto    indicador hijo
+client.focused          #FB3048  #5A1A22  #FCFCFC  #FB3048   #FB3048
+client.focused_inactive #B81D24  #331319  #D85C60  #B81D24   #B81D24
+client.unfocused        #5A1A22  #14101F  #D85C60  #5A1A22   #5A1A22
+client.urgent           #FDF500  #FDF500  #14101F  #FDF500   #FDF500
+client.background       #210E15
+
+# --- Autostart traído del i3 personal ---
+# Monitor G9: resolución y frecuencia completas (antes del wallpaper, que lee xrandr)
+exec_always --no-startup-id xrandr --output DP-2 --mode 5120x1440 --rate 119.98
+exec --no-startup-id ~/.local/bin/scarlett-restaurar
+exec --no-startup-id flameshot
+exec --no-startup-id /opt/urserver/urserver-start --no-manager --no-notify
+
+# --- Arasaka: wallpaper, eww, picom y dunst los gestiona arasaka-autostart ---
+# exec_always: se relanza en cada reload/restart y el script evita duplicados.
+exec_always --no-startup-id $HOME/.config/i3-arasaka/bin/arasaka-autostart

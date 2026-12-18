@@ -1,0 +1,15 @@
+timeout:	0:05:00
+cycle:		0:10:00
+lock:		True
+lockTimeout:	0:05:00
+passwdTimeout:	0:00:30
+visualID:	default
+fade:		False
+unfade:		False
+dpmsEnabled:	False
+splash:		False
+nice:		10
+mode:		one
+selected:	0
+programs:	\
+		"Arasaka" @DEST@/bin/arasaka-saver \n

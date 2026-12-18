@@ -1,0 +1,5 @@
+#!/bin/sh
+# Sesion "i3 Arasaka": perfil i3 aislado
+[ -r /etc/profile ] && . /etc/profile
+[ -r "$HOME/.profile" ] && . "$HOME/.profile"
+exec i3 -c "$HOME/.config/i3-arasaka/config"

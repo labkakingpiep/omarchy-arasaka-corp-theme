@@ -1,0 +1,54 @@
+#!/bin/bash
+# Emite una línea JSON con CPU/RAM/swap/GPU. Env de prueba: ARASAKA_PROC, ARASAKA_SYS, ARASAKA_STATE, ARASAKA_NVSMI.
+PROC="${ARASAKA_PROC:-/proc}"; SYS="${ARASAKA_SYS:-/sys}"
+STATE="${ARASAKA_STATE:-${XDG_RUNTIME_DIR:-/tmp}/arasaka}"; NV="${ARASAKA_NVSMI:-nvidia-smi}"
+mkdir -p "$STATE"
+
+# --- CPU: delta entre la muestra previa y la actual de /proc/stat ---
+prev="$STATE/stat.prev"; [ -f "$prev" ] || : > "$prev"
+cpus=$(awk '
+  function parse(   i,tot,idle){tot=0; for(i=2;i<=9;i++) tot+=$i; idle=$5+$6; return tot SUBSEP idle}
+  FNR==NR { if ($1 ~ /^cpu/) { split(parse(),a,SUBSEP); pt[$1]=a[1]; pi[$1]=a[2] } next }
+  $1 ~ /^cpu/ { split(parse(),a,SUBSEP); dt=a[1]-pt[$1]; di=a[2]-pi[$1];
+                p=(dt>0)?int((dt-di)*100/dt+0.5):0; print $1, p }
+' "$prev" "$PROC/stat")
+cp "$PROC/stat" "$prev"
+cpu=$(awk '$1=="cpu"{print $2}' <<<"$cpus"); cpu=${cpu:-0}
+cores=$(awk '$1!="cpu"{printf "%s%s",(n++?",":""),$2}' <<<"$cpus")
+
+# historial de 40 muestras
+hist="$STATE/cpu-history"; echo "$cpu" >> "$hist"; tail -n 40 "$hist" > "$hist.tmp" && mv "$hist.tmp" "$hist"
+history=$(awk -v n=40 '{v[NR]=$1} END{for(i=1;i<=n-NR;i++) printf "0,"; for(i=1;i<=NR;i++) printf "%s%s",v[i],(i<NR?",":"")}' "$hist")
+
+# --- info de CPU ---
+threads=$(grep -c '^processor' "$PROC/cpuinfo")
+model=$(awk -F': *' '/^model name/{print $2; exit}' "$PROC/cpuinfo")
+mhz=$(awk -F': *' '/^cpu MHz/{s+=$2;n++} END{printf "%d", n?s/n+0.5:0}' "$PROC/cpuinfo")
+load=$(awk '{print $1}' "$PROC/loadavg")
+temp=null
+for h in "$SYS"/class/hwmon/hwmon*; do
+  case "$(cat "$h/name" 2>/dev/null)" in coretemp|k10temp|zenpower)
+    t=$(cat "$h/temp1_input" 2>/dev/null) && [ -n "$t" ] && temp=$((t/1000)) && break ;;
+  esac
+done
+
+# --- memoria / swap ---
+read -r mt ma st sf < <(awk '/^MemTotal/{a=$2}/^MemAvailable/{b=$2}/^SwapTotal/{c=$2}/^SwapFree/{d=$2} END{print a,b,c,d}' "$PROC/meminfo")
+mu=$((mt-ma)); mpct=$(( mt>0 ? (mu*100+mt/2)/mt : 0 ))
+su=$((st-sf)); spct=$(( st>0 ? (su*100+st/2)/st : 0 ))
+
+# --- GPU (NVIDIA); sin driver o colgado => null ---
+gname=""; gpct=null
+if command -v "$NV" >/dev/null 2>&1; then
+  tmp=$(mktemp); timeout -k 0.2 1 "$NV" --query-gpu=name,utilization.gpu --format=csv,noheader,nounits >"$tmp" 2>/dev/null
+  IFS=, read -r gname gu < "$tmp"; rm -f "$tmp"
+  gname=$(echo "$gname" | xargs); gu=$(echo "$gu" | xargs)
+  [[ "$gu" =~ ^[0-9]+$ ]] && gpct=$gu || gname=""
+fi
+
+jq -nc --argjson cpu "$cpu" --argjson temp "$temp" --argjson mhz "$mhz" --argjson load "$load" \
+  --argjson threads "$threads" --arg model "$model" --argjson cores "[${cores}]" --argjson hist "[${history}]" \
+  --argjson mt "$mt" --argjson mu "$mu" --argjson mp "$mpct" --argjson su "$su" --argjson sp "$spct" \
+  --arg gname "$gname" --argjson gpct "$gpct" \
+  '{cpu:$cpu,cpu_temp:$temp,cpu_mhz:$mhz,load:$load,threads:$threads,cpu_model:$model,cores:$cores,history:$hist,
+    mem:{used_kib:$mu,total_kib:$mt,pct:$mp},swap:{used_kib:$su,pct:$sp},gpu:{name:$gname,pct:$gpct}}'

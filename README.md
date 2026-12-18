@@ -53,6 +53,9 @@ Running the bundled installer installs up to six components (or you can install 
 ### Reset / Reboot Screen (`SYSTEM REBOOT`)
 ![Reset Screen](screenshots/reset-screen.png)
 
+### X11 / i3 port
+The whole desktop (top bar, HUD cards, wallpaper, ghostty, rofi, dunst, screensaver) is also available as an isolated **i3 session on X11**. See [`x11/README.md`](x11/README.md).
+
 ### Screensaver
 ![Screensaver](screenshots/screensaver.png)
 

@@ -1,0 +1,132 @@
+;; Arasaka HUD cards (port de omawidgets/cards/*.qml). Medidas = QML x2 (pantalla lógica) x0.75 => 1.5x lógico.
+(defpoll stats :interval "2s"
+  :initial '{"cpu":0,"cpu_temp":null,"cpu_mhz":0,"load":0,"threads":0,"cpu_model":"","cores":[],"history":[],"mem":{"used_kib":0,"total_kib":1,"pct":0},"swap":{"used_kib":0,"pct":0},"gpu":{"name":"","pct":null}}'
+  `$HOME/.config/i3-arasaka/bin/arasaka-stats`)
+(defpoll battery :interval "10s"
+  :initial '{"present":false,"pct":100,"state":"ac","remaining":"","watts":0,"cycles":0}'
+  `$HOME/.config/i3-arasaka/bin/arasaka-battery`)
+(defpoll power :interval "5s" :initial "unavailable"
+  `$HOME/.config/i3-arasaka/bin/arasaka-power get`)
+
+(deflisten ws :initial "[]" `$HOME/.config/i3-arasaka/bin/arasaka-workspaces`)
+(defpoll clock :interval "10s" `date '+%A %H:%M'`)
+(defpoll vol :interval "2s" :initial "—"
+  `wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | awk '{if ($3=="[MUTED]") print "MUTE"; else printf "%d%%", $2*100}'`)
+(defpoll net :interval "10s" :initial "󰖪"
+  `nmcli -t -f TYPE,STATE dev 2>/dev/null | awk -F: '$2=="connected"{t=$1} END{print (t=="wifi")?"󰖩":(t=="ethernet")?"󰈀":"󰖪"}'`)
+
+;; ---------- piezas comunes ----------
+(defwidget card [code height]
+  (overlay
+    (box :class "card" :orientation "v" :space-evenly false :height height
+      (children))
+    (image :halign "start" :valign "start" :class "corner" :path "assets/hud-corner.svg" :image-width 18 :image-height 18)
+    (image :halign "end" :valign "end" :class "corner" :path "assets/hud-corner-br.svg" :image-width 18 :image-height 18)
+    (box :halign "end" :valign "start" :class "tag" :space-evenly false
+      (label :class "tag-text" :text "ARASAKA // ${code}")
+      (image :class "crest" :path "assets/arasaka-crest.svg" :image-width 16 :image-height 16))))
+
+(defwidget head [glyph title sub]
+  (box :orientation "v" :space-evenly false :class "head"
+    (box :space-evenly false :class "titlerow"
+      (label :class "glyph" :valign "center" :text glyph)
+      (box :orientation "v" :space-evenly false :valign "center"
+        (label :class "title" :xalign 0 :text title)
+        (label :class "sub" :xalign 0 :text sub)))
+    (box :class "divider" :width 354 :height 3 :halign "start")))
+
+(defwidget metric [label value detail pct kind]
+  (box :orientation "v" :space-evenly false :class "metric"
+    (box :space-evenly false
+      (label :class "m-label" :halign "start" :text label)
+      (box :halign "end" :hexpand true :space-evenly false
+        (label :class "m-detail" :text detail)
+        (label :class "m-value" :text value)))
+    (progress :class "bar ${kind}" :orientation "h" :value {pct ?: 0} :visible {pct != "null"})))
+
+;; ---------- Performance ----------
+(defwidget sys-card []
+  (card :code "SYS" :height 298
+    (head :glyph "󰍛" :title "PERFORMANCE" :sub "${stats.threads} THREADS")
+    (box :space-evenly false :class "cpu-row"
+      (overlay :class "ring-wrap" :width 90 :height 90
+        (circular-progress :class "ring ${(stats.cpu_temp ?: 0) >= 85 ? 'hot' : ''}" :value {stats.cpu} :thickness 9 :start-at 75 :clockwise true)
+        (box :orientation "v" :space-evenly false :halign "center" :valign "center"
+          (label :class "ring-big" :text "${stats.cpu}%")
+          (label :class "ring-cap" :text {stats.cpu_temp != "null" ? "${stats.cpu_temp}°" : "CPU"})))
+      (box :orientation "v" :space-evenly false :class "cpu-col" :hexpand true
+        (label :class "m-label" :xalign 0 :text "CPU")
+        (box :class "hist" :height 22 :space-evenly false
+          (for v in {stats.history}
+            (box :class "hbar" :valign "end" :width 4 :height {round(v * 0.2 + 1, 0)})))
+        (box :class "cores" :height 16 :space-evenly false
+          (for c in {stats.cores}
+            (progress :class "corebar" :orientation "v" :flipped true :width 16 :height 16 :value c)))
+        (label :class "freq" :xalign 0 :text "${stats.cpu_mhz} MHz · load ${stats.load}")))
+    (metric :label "MEMORY" :value "${stats.mem.pct}%"
+            :detail "${round(stats.mem.used_kib / 1048576, 1)} GB / ${round(stats.mem.total_kib / 1048576, 0)} GB"
+            :pct {stats.mem.pct} :kind "mem")
+    (metric :label "SWAP" :value "${stats.swap.pct}%"
+            :detail "${round(stats.swap.used_kib / 1024, 0)} MB"
+            :pct {stats.swap.pct} :kind "swap")
+    (metric :label {stats.gpu.name != "" ? replace(stats.gpu.name, "NVIDIA GeForce ", "") : "GPU"}
+            :value {stats.gpu.pct != "null" ? "${stats.gpu.pct}%" : "—"} :detail ""
+            :pct {stats.gpu.pct} :kind "gpu")))
+
+;; ---------- Power profile ----------
+(defwidget prof [id glyph label]
+  (eventbox :class "prof-eb" :hexpand true :cursor "pointer"
+            :onclick "$HOME/.config/i3-arasaka/bin/arasaka-power set ${id} && $HOME/.local/bin/eww -c $HOME/.config/i3-arasaka/eww update power=${id}"
+    (box :class "prof ${power == id ? 'active' : ''}" :orientation "v" :space-evenly false
+      (label :class "prof-glyph" :text glyph)
+      (label :class "prof-label" :text label))))
+
+(defwidget pwr-card []
+  (card :code "MODE" :height 185
+    (head :glyph "󰌪" :title "POWER PROFILE"
+          :sub {power == "unavailable" ? "UNAVAILABLE" : "${power == 'saver' ? 'SAVER' : (power == 'balanced' ? 'BALANCED' : 'PERFORMANCE')} · ${battery.present ? (battery.state == 'discharging' ? 'ON BATTERY' : 'ON AC') : 'ON AC'}"})
+    (box :class "prof-row" :space-evenly true
+      (prof :id "saver" :glyph "󰌪" :label "SAVER")
+      (prof :id "balanced" :glyph "󰾅" :label "BALANCED")
+      (prof :id "performance" :glyph "󰓅" :label "PERFORMANCE"))
+    (label :class "prof-desc" :xalign 0 :wrap true
+      :text {power == "saver" ? "Longest runtime, lowest clocks"
+           : power == "balanced" ? "Balanced clocks and efficiency"
+           : power == "performance" ? "Highest clocks, most power draw"
+           : "power-profiles-daemon is not running."})))
+
+;; ---------- barra superior ----------
+(defwidget ws-item [n focused urgent]
+  (eventbox :cursor "pointer" :onclick "i3-msg workspace number ${n}"
+    (label :class "ws ${focused ? 'ws-focused' : ''} ${urgent ? 'ws-urgent' : ''}" :text n)))
+
+(defwidget stat [glyph text]
+  (box :class "stat" :space-evenly false
+    (label :class "stat-glyph" :text glyph)
+    (label :class "stat-text" :text text)))
+
+(defwidget bar []
+  (centerbox :class "bar-root" :orientation "h"
+    (box :class "bar-left" :halign "start" :space-evenly false
+      (image :class "bar-crest" :path "assets/arasaka-crest.svg" :image-width 24 :image-height 24)
+      (for w in ws (ws-item :n {w.num} :focused {w.focused} :urgent {w.urgent})))
+    (box)
+    (box :class "bar-right" :halign "end" :space-evenly false
+      (label :class "clock" :text clock)
+      (stat :glyph "󰍛" :text "${stats.cpu}%")
+      (stat :glyph "󰘚" :text "RAM ${stats.mem.pct}%")
+      (stat :glyph "󰓃" :text vol)
+      (label :class "stat-glyph" :text net)
+      (systray :class "tray" :spacing 8 :icon-size 20 :prepend-new true))))
+
+;; ---------- ventanas ----------
+(defwindow bar :monitor 0 :stacking "fg" :windowtype "dock" :focusable false
+  :reserve (struts :side "top" :distance "48px")
+  :geometry (geometry :x "0px" :y "0px" :width "100%" :height "48px" :anchor "top center")
+  (bar))
+(defwindow card-sys :monitor 0 :stacking "bg" :windowtype "desktop" :wm-ignore true :focusable false
+  :geometry (geometry :x "42px" :y "80px" :width "400px" :height "298px" :anchor "top left")
+  (sys-card))
+(defwindow card-pwr :monitor 0 :stacking "bg" :windowtype "desktop" :wm-ignore true :focusable false
+  :geometry (geometry :x "42px" :y "396px" :width "400px" :height "185px" :anchor "top left")
+  (pwr-card))
