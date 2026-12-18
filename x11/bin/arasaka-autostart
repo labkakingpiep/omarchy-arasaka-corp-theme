@@ -10,6 +10,9 @@ relaunch() { # relaunch <patrón pkill -f> <comando...>
   setsid "$@" >/dev/null 2>&1 &
 }
 
+# dunst (notificaciones) con config aislado
+relaunch "dunst -conf $BASE/dunst/dunstrc" dunst -conf "$BASE/dunst/dunstrc"
+
 # picom (composición para la transparencia de ghostty)
 relaunch "picom --config $BASE/picom/picom.conf" picom --config "$BASE/picom/picom.conf"
 
