@@ -1,32 +1,76 @@
 #!/bin/bash
-# Saver de XScreenSaver: logo ARASAKA del repo animado con tte (efecto aleatorio, como el screensaver de Omarchy).
+# Saver de XScreenSaver: logo ARASAKA del repo animado con tte, con efectos al azar en la paleta roja del tema.
 # xscreensaver corre con HOME=$BASE/xshome, así que la base se deduce de la ubicación del script ($BASE/bin/arasaka-saver), no de $HOME.
 BASE="${ARASAKA_HOME:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)}"
 REALHOME="$(getent passwd "$(id -u)" | cut -d: -f6)"
 LOGO="$BASE/screensaver.txt"
-[ -n "$XSCREENSAVER_WINDOW" ] || { echo "arasaka-saver: ejecutar desde xscreensaver (falta XSCREENSAVER_WINDOW)" >&2; exit 1; }
 TTE="$(command -v tte || echo "$REALHOME/.local/bin/tte")"
-# Tamaño de fuente según la pantalla: el logo es una franja ancha (~230 columnas) y en un monitor grande quedaba chico.
-# Se elige la fuente para que el logo ocupe ARASAKA_SAVER_FILL (por defecto 100%, el logo tiene márgenes y se ve ~70%) del ancho de la ventana.
+SELF="$(readlink -f "$0")"
+
+# Paleta Arasaka (colors.toml): rojo vivo, rojo oscuro, rosa apagado, vino y blanco para destellos.
+RED="FB3048"; DARK="B81D24"; SOFT="D85C60"; WINE="5A1A22"; WHITE="FFFFFF"
+FINAL="7A0010 $DARK $RED FF7A88"   # color del logo ya formado (de abajo hacia arriba)
+
+# Un efecto por línea: nombre + opciones. Todos terminan con el logo en rojo (--final-gradient-stops).
+effects() {
+  cat <<EOF
+decrypt --ciphertext-colors $WINE $DARK $RED --final-gradient-stops $FINAL
+beams --beam-gradient-stops $WHITE $RED --final-gradient-stops $FINAL
+burn --starting-color $WINE --burn-colors $WHITE $RED $DARK --final-gradient-stops $FINAL
+blackhole --blackhole-color $RED --star-colors $WHITE $RED $SOFT --final-gradient-stops $FINAL
+rain --rain-colors $DARK $RED $SOFT --final-gradient-stops $FINAL
+matrix --rain-color-gradient $DARK $RED --highlight-color $WHITE --final-gradient-stops $FINAL
+fireworks --firework-colors $RED $DARK $WHITE $SOFT --final-gradient-stops $FINAL
+overflow --overflow-gradient-stops $DARK $RED --final-gradient-stops $FINAL
+thunderstorm --lightning-color $WHITE --glowing-text-color $RED --spark-glow-color $RED --final-gradient-stops $FINAL
+waves --wave-gradient-stops $WINE $RED $WHITE --final-gradient-stops $FINAL
+swarm --base-color $DARK --flash-color $WHITE --final-gradient-stops $FINAL
+unstable --unstable-color $RED --final-gradient-stops $FINAL
+slide --final-gradient-stops $FINAL
+expand --final-gradient-stops $FINAL
+scattered --final-gradient-stops $FINAL
+sweep --final-gradient-stops $FINAL
+wipe --final-gradient-stops $FINAL
+print --final-gradient-stops $FINAL
+crumble --final-gradient-stops $FINAL
+spotlights --final-gradient-stops $FINAL
+EOF
+}
+
+# xterm -into abre en 80x24 celdas (un rincón de la pantalla): hay que ajustarlo al tamaño real de la ventana de xscreensaver.
+# La terminal pregunta el tamaño de celda en píxeles (CSI 16 t) y se redimensiona (CSI 8 t) a cols x filas.
+fit() {
+  local w h resp ch cw
+  read -r w h < <(xwininfo -id "$XSCREENSAVER_WINDOW" 2>/dev/null | awk '/Width:/{w=$2} /Height:/{h=$2} END{print w, h}')
+  printf '\033[16t'; IFS= read -r -s -t 1 -d t resp
+  resp="${resp#*\[6;}"; ch="${resp%%;*}"; cw="${resp##*;}"
+  [ "${cw:-0}" -gt 0 ] 2>/dev/null && [ "${ch:-0}" -gt 0 ] && [ "${w:-0}" -gt 0 ] && printf '\033[8;%d;%dt' $((h / ch)) $((w / cw))
+  sleep 0.3
+}
+
+# Modo interno: se ejecuta dentro del xterm.
+if [ "$1" = "--inner" ]; then
+  fit
+  while :; do
+    tput civis
+    line="$(effects | shuf -n1)"
+    # shellcheck disable=SC2086  # $line son opciones separadas por espacios
+    "$TTE" -i "$LOGO" --frame-rate 120 --canvas-width 0 --canvas-height 0 --anchor-canvas c --anchor-text c \
+      --no-eol --no-restore-cursor $line
+    [ -n "$ARASAKA_SAVER_ONCE" ] && break
+    sleep 3
+  done
+  exit 0
+fi
+
+[ -n "$XSCREENSAVER_WINDOW" ] || { echo "arasaka-saver: ejecutar desde xscreensaver (falta XSCREENSAVER_WINDOW)" >&2; exit 1; }
+
+# Tamaño de fuente según la pantalla: el logo es una franja ancha (80 columnas) y en un monitor grande quedaba chico.
+# Se elige la fuente para que el logo ocupe ARASAKA_SAVER_FILL (por defecto 100%, el logo tiene márgenes y se ve ~75%) del ancho.
 FILL="${ARASAKA_SAVER_FILL:-1.0}"
 read -r WW _ < <(xwininfo -id "$XSCREENSAVER_WINDOW" | awk '/Width:/{w=$2} /Height:/{h=$2} END{print w, h}')
 LOGOCOLS="$(LC_ALL=C.UTF-8 wc -L < "$LOGO")"
 FS="$(awk -v w="${WW:-0}" -v c="${LOGOCOLS:-0}" -v f="$FILL" 'BEGIN{ s=14; if (w>0 && c>0) s=int(w*f/(c*0.8027)); if (s<14) s=14; if (s>72) s=72; print s }')"
-# xterm -into abre en 80x24 celdas (un rincón de la pantalla): hay que ajustarlo al tamaño real de la ventana de xscreensaver.
-# La terminal pregunta el tamaño de celda en píxeles (CSI 16 t) y se redimensiona (CSI 8 t) a cols x filas.
-inner='fit() {
-  local w h resp ch cw
-  read -r w h < <(xwininfo -id "$XSCREENSAVER_WINDOW" | awk "/Width:/{w=\$2} /Height:/{h=\$2} END{print w, h}")
-  printf "\033[16t"; IFS= read -r -s -t 1 -d t resp
-  resp="${resp#*\[6;}"; ch="${resp%%;*}"; cw="${resp##*;}"
-  [ "${cw:-0}" -gt 0 ] && [ "${ch:-0}" -gt 0 ] && [ "${w:-0}" -gt 0 ] && printf "\033[8;%d;%dt" $((h / ch)) $((w / cw))
-  sleep 0.3
-}
-fit
-while :; do
-  tput civis
-  "'"$TTE"'" -i "'"$LOGO"'" --frame-rate 120 --canvas-width 0 --canvas-height 0 --anchor-canvas c --anchor-text c --random-effect --no-eol --no-restore-cursor
-  sleep 3
-done'
+
 exec xterm -into "$XSCREENSAVER_WINDOW" -xrm 'XTerm*allowWindowOps: true' -bg '#000000' -fg '#FB3048' -cr '#000000' \
-  -fa 'DejaVu Sans Mono' -fs "$FS" +sb -b 0 -bw 0 -e bash -c "$inner"
+  -fa 'DejaVu Sans Mono' -fs "$FS" +sb -b 0 -bw 0 -e "$SELF" --inner
