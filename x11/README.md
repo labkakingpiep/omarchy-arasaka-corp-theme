@@ -10,7 +10,7 @@ everything lives in `~/.config/i3-arasaka/`.
 | Performance / Power profile cards | eww `card-sys`, `card-pwr`; real data via `arasaka-stats`, `arasaka-power` |
 | Wallpaper | `arasaka-wallpaper` composes `backgrounds/00-arasaka-1920x1080.png` to the real monitor size (xrandr) without cropping the logo |
 | Terminal | ghostty with the repo's config, samurai watermark, CRT/HUD shader and GTK CSS (`arasaka-term`) |
-| Transparency | picom (needed to see the "netrunner" status behind ghostty) |
+| Transparency | picom (glass look of ghostty; the "netrunner" status is drawn by the HUD shader) |
 | Launcher / notifications | rofi (`Super+d`) and dunst with the repo palette |
 | Screensaver | xscreensaver + `tte` running the repo's `screensaver.txt` |
 

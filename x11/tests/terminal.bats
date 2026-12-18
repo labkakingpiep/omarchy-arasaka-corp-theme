@@ -16,7 +16,7 @@ setup() { D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/install.sh" --dest "$D" >/dev/null
   done
 }
 
-@test "overrides X11: sin decoración GTK y opacidad de fondo < 1 (para ver el estado netrunner con picom)" {
+@test "overrides X11: sin decoración GTK y opacidad de fondo < 1 (efecto cristal con picom)" {
   grep -q '^window-decoration = none' "$D/ghostty/config"
   op=$(awk -F' = ' '$1=="background-opacity"{print $2}' "$D/ghostty/config")
   [ -n "$op" ]; awk -v o="$op" 'BEGIN{exit !(o<1)}'
@@ -42,4 +42,12 @@ setup() { D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/install.sh" --dest "$D" >/dev/null
 @test "picom.conf existe y autostart lo lanza con ese config" {
   [ -f "$D/picom/picom.conf" ]
   grep -q 'picom' "$ROOT/x11/bin/arasaka-autostart"
+}
+
+@test "el estado netrunner lo dibuja el shader y el CSS instalado ya no usa la imagen" {
+  grep -q 'netrunnerText' "$D/ghostty/shaders/arasaka-hud.glsl"
+  ! grep -q 'netrunner-status.png' "$D/ghostty/gtk-arasaka.css"
+  ! grep -q 'background-image' "$D/ghostty/gtk-arasaka.css"
+  # el CSS del repo (Hyprland) no se toca
+  grep -q 'netrunner-status.png' "$ROOT/ghostty/gtk-arasaka.css"
 }

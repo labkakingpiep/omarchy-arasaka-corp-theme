@@ -59,7 +59,7 @@ mkdir -p "$DEST/ghostty/assets" "$DEST/ghostty/shaders"
 for f in "$SRC"/../ghostty/assets/*; do put "$f" "$DEST/ghostty/assets/$(basename "$f")"; done
 put "$SRC/ghostty/arasaka-hud-x11.glsl" "$DEST/ghostty/shaders/arasaka-hud.glsl"
 tmp=$(mktemp)
-sed "s#__CONFIG_DIR__#$DEST/ghostty#g" "$SRC/../ghostty/gtk-arasaka.css" > "$tmp"; put "$tmp" "$DEST/ghostty/gtk-arasaka.css"
+sed -e "s#__CONFIG_DIR__#$DEST/ghostty#g" -e "/netrunner-status.png/d" -e "/background-repeat: no-repeat;/d" -e "/background-position: calc(100%/d" "$SRC/../ghostty/gtk-arasaka.css" > "$tmp"; put "$tmp" "$DEST/ghostty/gtk-arasaka.css"
 { sed "s#__CONFIG_DIR__#$DEST/ghostty#g" "$SRC/../ghostty/config"; cat "$SRC/ghostty/x11-overrides.conf"; } > "$tmp"
 put "$tmp" "$DEST/ghostty/config"
 
