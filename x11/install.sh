@@ -57,7 +57,7 @@ put "$SRC/../backgrounds/00-arasaka-1920x1080.png" "$DEST/backgrounds/00-arasaka
 # ghostty aislado: config/CSS del repo con __CONFIG_DIR__ resuelto + overrides X11
 mkdir -p "$DEST/ghostty/assets" "$DEST/ghostty/shaders"
 for f in "$SRC"/../ghostty/assets/*; do put "$f" "$DEST/ghostty/assets/$(basename "$f")"; done
-put "$SRC/../ghostty/shaders/arasaka-hud.glsl" "$DEST/ghostty/shaders/arasaka-hud.glsl"
+put "$SRC/ghostty/arasaka-hud-x11.glsl" "$DEST/ghostty/shaders/arasaka-hud.glsl"
 tmp=$(mktemp)
 sed "s#__CONFIG_DIR__#$DEST/ghostty#g" "$SRC/../ghostty/gtk-arasaka.css" > "$tmp"; put "$tmp" "$DEST/ghostty/gtk-arasaka.css"
 { sed "s#__CONFIG_DIR__#$DEST/ghostty#g" "$SRC/../ghostty/config"; cat "$SRC/ghostty/x11-overrides.conf"; } > "$tmp"

@@ -11,7 +11,7 @@ everything lives in `~/.config/i3-arasaka/`.
 | Wallpaper | `arasaka-wallpaper` composes `backgrounds/00-arasaka-1920x1080.png` to the real monitor size (xrandr) without cropping the logo |
 | Terminal | ghostty with the repo's config, samurai watermark, CRT/HUD shader and GTK CSS (`arasaka-term`) |
 | Transparency | picom (needed to see the "netrunner" status behind ghostty) |
-| Launcher / notifications | rofi (`Mod1+d`) and dunst with the repo palette |
+| Launcher / notifications | rofi (`Super+d`) and dunst with the repo palette |
 | Screensaver | xscreensaver + `tte` running the repo's `screensaver.txt` |
 
 ## Install

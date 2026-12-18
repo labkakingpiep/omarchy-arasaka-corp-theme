@@ -14,8 +14,8 @@ setup() { D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/install.sh" --dest "$D" >/dev/null
   grep -q 'border-radius: 0' "$D/rofi/arasaka.rasi"
 }
 
-@test "i3: Mod1+d lanza rofi con el tema aislado de la sesión" {
-  grep -q 'Mod1+d exec .*rofi .*-theme \$HOME/.config/i3-arasaka/rofi/arasaka.rasi' "$ROOT/x11/i3/config"
+@test "i3: Super+d lanza rofi con el tema aislado de la sesión" {
+  grep -q '\$mod+d exec .*rofi .*-theme \$HOME/.config/i3-arasaka/rofi/arasaka.rasi' "$ROOT/x11/i3/config"
 }
 
 @test "dunst: dunstrc con paleta del repo, sin esquinas redondeadas" {
