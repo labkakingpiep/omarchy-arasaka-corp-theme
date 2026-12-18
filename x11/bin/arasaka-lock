@@ -1,0 +1,35 @@
+#!/bin/bash
+# Bloqueo de pantalla Arasaka: xsecurelock con el fondo del tema y el cuadro de contraseña en rojo sobre negro.
+# Lo usan xss-lock (suspensión / loginctl lock-session), los atajos de i3 y el vigilante de inactividad.
+BASE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+
+# xscreensaver (salvapantallas o activado por logind) retiene el teclado y el mouse y xsecurelock no podría agarrarlos
+if command -v xscreensaver-command >/dev/null 2>&1; then
+  HOME="$BASE/xshome" xscreensaver-command -deactivate >/dev/null 2>&1 && sleep 0.4
+fi
+
+if command -v xsecurelock >/dev/null 2>&1; then
+  export XSECURELOCK_SAVER="$BASE/bin/arasaka-lock-saver"
+  export XSECURELOCK_FONT="Noto Sans Mono:size=24"
+  export XSECURELOCK_AUTH_BACKGROUND_COLOR=black
+  export XSECURELOCK_AUTH_FOREGROUND_COLOR='#FB3048'
+  export XSECURELOCK_AUTH_WARNING_COLOR='#B81D24'
+  export XSECURELOCK_AUTH_TIMEOUT=600        # el cuadro de contraseña no vuelve solo al fondo a los 5 s
+  export XSECURELOCK_SHOW_DATETIME=0         # el diseño ya es el de un login: solo el campo de contraseña
+  export XSECURELOCK_SHOW_KEYBOARD_LAYOUT=0
+  export XSECURELOCK_SHOW_USERNAME=0         # el usuario ya sale en el fondo (campo UID); el cuadro solo pide la contraseña
+  export XSECURELOCK_SHOW_HOSTNAME=0
+  export XSECURELOCK_BURNIN_MITIGATION=0     # no desplazar el cuadro: el fondo lo deja libre en el centro
+  # el intermediario vacía el texto "Password:" (el fondo pone KEY en su lugar); sin python3 o sin módulo real, no se usa
+  if command -v python3 >/dev/null 2>&1 && "$BASE/bin/arasaka-authproto" --check; then
+    export XSECURELOCK_AUTHPROTO="$BASE/bin/arasaka-authproto"
+  fi
+  exec xsecurelock
+fi
+
+# Sin xsecurelock nunca se deja la pantalla abierta en silencio: i3lock si existe; si no, error y aviso.
+if command -v i3lock >/dev/null 2>&1; then exec i3lock -n -c 000000; fi
+msg="arasaka-lock: no hay xsecurelock ni i3lock; instale xsecurelock (sudo apt install xsecurelock)"
+echo "$msg" >&2
+command -v notify-send >/dev/null 2>&1 && notify-send -u critical "Bloqueo de pantalla" "$msg"
+exit 1

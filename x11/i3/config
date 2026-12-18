@@ -27,7 +27,8 @@ exec --no-startup-id dex --autostart --environment i3
 # xss-lock grabs a logind suspend inhibit lock and will use i3lock to lock the
 # screen before suspend. Use loginctl lock-session to lock your screen.
 exec --no-startup-id env HOME=$HOME/.config/i3-arasaka/xshome xscreensaver --no-splash
-exec --no-startup-id xss-lock --transfer-sleep-lock -- xscreensaver-command -lock
+exec --no-startup-id xss-lock --transfer-sleep-lock -- $HOME/.config/i3-arasaka/bin/arasaka-lock
+exec --no-startup-id $HOME/.config/i3-arasaka/bin/arasaka-idle-lock
 
 # NetworkManager is the most popular way to manage wireless networks on Linux,
 # and nm-applet is a desktop environment-independent system tray GUI for it.
@@ -137,8 +138,8 @@ bindsym $mod+r mode "resize"
 # Sistema
 bindsym $mod+Shift+c reload
 bindsym $mod+Shift+r restart
-bindsym $mod+Escape exec --no-startup-id xscreensaver-command -lock
-bindsym --release Ctrl+Mod1+l exec --no-startup-id xscreensaver-command -lock
+bindsym $mod+Escape exec --no-startup-id $HOME/.config/i3-arasaka/bin/arasaka-lock
+bindsym --release Ctrl+Mod1+l exec --no-startup-id $HOME/.config/i3-arasaka/bin/arasaka-lock
 bindsym $mod+Shift+e exec "i3-nagbar -t warning -m 'Salir de i3?' -B 'Si, salir' 'i3-msg exit'"
 bindsym Print exec sh -c 'mkdir -p ~/Pictures/capturas && maim -s ~/Pictures/capturas/$(date +%F_%H%M%S).png'
 bindsym --release Shift+Print exec sh -c 'mkdir -p ~/Pictures/capturas && maim ~/Pictures/capturas/$(date +%F_%H%M%S).png'

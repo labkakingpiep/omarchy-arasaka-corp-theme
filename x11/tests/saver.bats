@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
-setup() { D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/install.sh" --dest "$D" >/dev/null; }
+setup() { export ARASAKA_LOCK_SIZE=640x180; D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/install.sh" --dest "$D" >/dev/null; }
 
 @test "install copia el logo screensaver.txt del repo (no el de ~/.config/i3)" {
   cmp "$ROOT/screensaver/screensaver.txt" "$D/screensaver.txt"

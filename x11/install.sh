@@ -3,7 +3,7 @@
 set -euo pipefail
 SRC="$(cd "${BASH_SOURCE[0]%/*}" && pwd)"
 DEST="$HOME/.config/i3-arasaka"
-REQUIRED="xdotool eww picom ghostty dunst rofi feh magick jq xscreensaver tte i3 xrandr"
+REQUIRED="xdotool eww picom ghostty dunst rofi feh magick jq xscreensaver xsecurelock tte i3 xrandr"
 
 check_deps() {
   local missing=() c
@@ -67,6 +67,14 @@ put "$tmp" "$DEST/ghostty/config"
 put "$SRC/../screensaver/screensaver.txt" "$DEST/screensaver.txt"
 mkdir -p "$DEST/xshome"
 sed "s#@DEST@#$DEST#g" "$SRC/saver/xscreensaver.in" > "$tmp"; put "$tmp" "$DEST/xshome/.xscreensaver"; rm -f "$tmp"
+
+# fondo del bloqueo (xsecurelock): se genera al tamaño real de la pantalla; ARASAKA_LOCK_SIZE=WxH fuerza uno (tests)
+if "$DEST/bin/arasaka-lock-bg" ${ARASAKA_LOCK_SIZE:+--size "$ARASAKA_LOCK_SIZE"} --out "$DEST/lock-bg.tmp.png" 2>/dev/null; then
+  mv -f "$DEST/lock-bg.tmp.png" "$DEST/lock-bg.png"
+else
+  rm -f "$DEST/lock-bg.tmp.png"
+  echo "aviso: no se pudo generar el fondo del bloqueo; se usará fondo negro (reintente con x11/install.sh dentro de la sesión X)" >&2
+fi
 
 # assets de eww: SVG de omawidgets + esquina inferior derecha (hud-corner rotada 180°)
 mkdir -p "$DEST/eww/assets"

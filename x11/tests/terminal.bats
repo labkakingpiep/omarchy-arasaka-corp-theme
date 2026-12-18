@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
-setup() { D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/install.sh" --dest "$D" >/dev/null; }
+setup() { export ARASAKA_LOCK_SIZE=640x180; D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/install.sh" --dest "$D" >/dev/null; }
 
 @test "ghostty/config instalado no deja marcadores __CONFIG_DIR__" {
   [ -f "$D/ghostty/config" ] && [ -f "$D/ghostty/gtk-arasaka.css" ]
@@ -50,4 +50,18 @@ setup() { D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/install.sh" --dest "$D" >/dev/null
   ! grep -q 'background-image' "$D/ghostty/gtk-arasaka.css"
   # el CSS del repo (Hyprland) no se toca
   grep -q 'netrunner-status.png' "$ROOT/ghostty/gtk-arasaka.css"
+}
+
+@test "shader: el texto netrunner depende de iTime con fundido de 15 a 16 s" {
+  grep -q 'smoothstep(15.0, 16.0, iTime)' "$D/ghostty/shaders/arasaka-hud.glsl"
+}
+
+@test "ghostty: atajos de división estilo Terminator" {
+  c="$D/ghostty/config"
+  for k in ctrl+shift+o=new_split:down ctrl+shift+e=new_split:right ctrl+shift+x=toggle_split_zoom \
+           alt+arrow_up=goto_split:up alt+arrow_down=goto_split:down alt+arrow_left=goto_split:left alt+arrow_right=goto_split:right performable:shift+tab=goto_split:next; do
+    grep -qx "keybind = $k" "$c" || { echo "falta keybind = $k"; return 1; }
+  done
+  grep -q 'resize_split' "$c"          # se conservan las del repo
+  ! grep -q 'ctrl+shift+tab' "$c"      # solo Shift+Tab hacia el siguiente, sin atajo al anterior
 }

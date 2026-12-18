@@ -1,0 +1,37 @@
+#!/bin/bash
+# Bloqueo automático tras la inactividad: xscreensaver sigue dando el salvapantallas (logo animado) y, cuando
+# lleva ARASAKA_IDLE_LOCK_SECS (300 por defecto) activo, este vigilante lanza arasaka-lock.
+# Escucha `xscreensaver-command -watch` (líneas BLANK / UNBLANK / LOCK / RUN).
+BASE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+SECS="${ARASAKA_IDLE_LOCK_SECS:-300}"
+LOCKER="${ARASAKA_LOCK_CMD:-$BASE/bin/arasaka-lock}"
+timer=""
+FLAG="$(mktemp -u "${XDG_RUNTIME_DIR:-/tmp}/arasaka-idle-lock.XXXXXX")"   # existe mientras el bloqueo está en curso
+
+running() { [ -n "$timer" ] && kill -0 "$timer" 2>/dev/null; }
+# cancelar solo detiene la espera; un bloqueo ya lanzado no se toca (y mientras dure no se lanza otro)
+cancel()  { running && [ ! -e "$FLAG" ] && kill "$timer" 2>/dev/null; [ -e "$FLAG" ] || timer=""; }
+start()   { running && return 0; { sleep "$SECS" >/dev/null 2>&1 && { : > "$FLAG"; "$LOCKER"; rm -f "$FLAG"; }; } & timer=$!; }
+
+trap 'cancel; rm -f "$FLAG"; exit 0' TERM INT
+
+handle() {
+  while read -r event _; do
+    case "$event" in
+      BLANK) start ;;
+      UNBLANK|LOCK) cancel ;;
+    esac
+  done
+}
+
+if [ -n "$ARASAKA_WATCH_STDIN" ]; then   # modo de prueba: los eventos vienen por stdin
+  handle
+  running && wait "$timer"
+  exit 0
+fi
+
+while :; do                               # si xscreensaver se reinicia, volver a engancharse
+  handle < <(xscreensaver-command -watch 2>/dev/null)
+  cancel
+  sleep 5
+done
