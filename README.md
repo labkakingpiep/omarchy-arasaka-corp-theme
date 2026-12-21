@@ -59,6 +59,13 @@ Running the bundled installer installs up to six components (or you can install 
 
 ## Screenshots
 
+### This fork: X11 / i3 port
+<!-- TODO: añadir capturas propias del port X11 en screenshots/x11/ -->
+The whole desktop (top bar, HUD cards, wallpaper, ghostty, rofi, dunst, screensaver, lock screen) is also available as an isolated **i3 session on X11**. See [`x11/README.md`](x11/README.md). Screenshots of this port are still to be added.
+
+### Upstream (Omarchy / Hyprland)
+The images below come from the original project by Xkalin1990 and show the Hyprland version, not the X11 port.
+
 ### Clean Workspace
 ![Clean Workspace](screenshots/clean-workspace.png)
 
@@ -70,9 +77,6 @@ Running the bundled installer installs up to six components (or you can install 
 
 ### Reset / Reboot Screen (`SYSTEM REBOOT`)
 ![Reset Screen](screenshots/reset-screen.png)
-
-### X11 / i3 port
-The whole desktop (top bar, HUD cards, wallpaper, ghostty, rofi, dunst, screensaver) is also available as an isolated **i3 session on X11**. See [`x11/README.md`](x11/README.md).
 
 ### Screensaver
 ![Screensaver](screenshots/screensaver.png)
