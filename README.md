@@ -60,8 +60,11 @@ Running the bundled installer installs up to six components (or you can install 
 ## Screenshots
 
 ### This fork: X11 / i3 port
-<!-- TODO: añadir capturas propias del port X11 en screenshots/x11/ -->
-The whole desktop (top bar, HUD cards, wallpaper, ghostty, rofi, dunst, screensaver, lock screen) is also available as an isolated **i3 session on X11**. See [`x11/README.md`](x11/README.md). Screenshots of this port are still to be added.
+The whole desktop (top bar, HUD cards, wallpaper, ghostty, rofi, dunst, screensaver, lock screen) is also available as an isolated **i3 session on X11**. See [`x11/README.md`](x11/README.md).
+
+![X11 desktop](screenshots/x11/desktop.png)
+![X11 Ghostty](screenshots/x11/ghostty.png)
+![X11 rofi launcher](screenshots/x11/rofi.png)
 
 ### Upstream (Omarchy / Hyprland)
 The images below come from the original project by Xkalin1990 and show the Hyprland version, not the X11 port.
