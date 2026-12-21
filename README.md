@@ -4,6 +4,24 @@ A Cyberpunk 2077 Arasaka Corporation-themed complete desktop bundle for [Omarchy
 
 > **Fork Notice:** This repository is a fork of [Doghouse-Mike/omarchy-daemon-mkii-theme](https://github.com/Doghouse-Mike/omarchy-daemon-mkii-theme) (which itself is adapted from the [Daemon 2.0 KDE Plasma theme](https://github.com/MathisP75/daemon-kde-mk2) by [MathisP75](https://github.com/MathisP75)). It preserves the upstream base while replacing the accent/foreground palette with Arasaka crimson/red, adding an Arasaka wallpaper, and bundling the Arasaka Terminal Plymouth bootsplash & reset/shutdown screens, the Omarchy terminal screensaver, and the Ghostty terminal theme & CRT HUD shader.
 
+## What This Fork Adds (vs. Xkalin1990/omarchy-arasaka-corp-theme)
+
+The upstream bundle targets **Omarchy (Arch Linux + Hyprland/Wayland)** only. This fork keeps all of it unchanged and adds an
+independent **X11 / i3 port** in [`x11/`](x11/README.md), so the same look works on Debian/Ubuntu and other X11 desktops:
+
+| | Upstream | This fork |
+|---|---|---|
+| Target | Omarchy, Hyprland (Wayland) | Same, **plus** a standalone i3 session ("i3 Arasaka") on X11 |
+| Install | `install.sh` (Omarchy) | Unchanged, **plus** `x11/install.sh` (deploys to `~/.config/i3-arasaka`, never touches `~/.config/i3`) |
+| Top bar / HUD cards | OmaWidgets (Wayland shell plugin) | `eww` bar and cards, built without Wayland |
+| Compositing / CRT look | Hyprland screen shader | `picom` + the Ghostty HUD shader adapted to X11 |
+| Terminal | Ghostty (Omarchy dynamic theme) | Ghostty built for X11 with the same config, watermark and shader, plus Terminator-style split shortcuts |
+| Lock screen | Omarchy's | `xsecurelock` with an Arasaka background and a `UID/KEY` dialog, auto-lock after the screensaver |
+| Screensaver | Omarchy launcher | `xscreensaver` + `tte` running the same `screensaver.txt` |
+| Machine-specific settings | n/a | Kept out of the repo in `~/.config/i3-arasaka/local.conf` (see `x11/i3/local.conf.example`) |
+
+Nothing from the Hyprland side was removed or changed, and the X11 session is fully isolated, so installing it cannot affect an existing i3 setup.
+
 ## What Will Be Installed
 
 Running the bundled installer installs up to six components (or you can install each part individually):

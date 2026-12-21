@@ -89,15 +89,6 @@ bindsym $mod+Shift+space floating toggle
 bindsym $mod+space focus mode_toggle
 bindsym $mod+a focus parent
 
-# Modo "enfoque centrado" (márgenes laterales grandes en el ultrawide)
-bindsym $mod+z gaps horizontal current toggle 1100
-bindsym $mod+Shift+z gaps horizontal current set 600; gaps top current set 80; gaps bottom current set 8
-bindsym $mod+Ctrl+z gaps outer current set 8
-
-# Agrandar/achicar solo la ventana enfocada usando el margen lateral
-bindsym $mod+g exec --no-startup-id ~/.config/i3/scripts/agrandar-ventana.sh grow
-bindsym $mod+Shift+g exec --no-startup-id ~/.config/i3/scripts/agrandar-ventana.sh shrink
-
 # Escritorios
 set $ws1 "1"
 set $ws2 "2"
@@ -143,9 +134,6 @@ bindsym --release Ctrl+Mod1+l exec --no-startup-id $HOME/.config/i3-arasaka/bin/
 bindsym $mod+Shift+e exec "i3-nagbar -t warning -m 'Salir de i3?' -B 'Si, salir' 'i3-msg exit'"
 bindsym Print exec sh -c 'mkdir -p ~/Pictures/capturas && maim -s ~/Pictures/capturas/$(date +%F_%H%M%S).png'
 bindsym --release Shift+Print exec sh -c 'mkdir -p ~/Pictures/capturas && maim ~/Pictures/capturas/$(date +%F_%H%M%S).png'
-bindsym $mod+m exec rofi -e "$(cat ~/atajos-i3.txt)"
-bindsym Mod1+Tab exec --no-startup-id ~/.config/i3/scripts/ciclar-ventanas.sh
-bindsym --release Mod1+p exec --no-startup-id flameshot gui
 
 # (la barra superior es eww: ver bin/arasaka-autostart)
 
@@ -173,12 +161,10 @@ client.unfocused        #5A1A22  #14101F  #D85C60  #5A1A22   #5A1A22
 client.urgent           #FDF500  #FDF500  #14101F  #FDF500   #FDF500
 client.background       #210E15
 
-# --- Autostart traído del i3 personal ---
-# Monitor G9: resolución y frecuencia completas (antes del wallpaper, que lee xrandr)
-exec_always --no-startup-id xrandr --output DP-2 --mode 5120x1440 --rate 119.98
-exec --no-startup-id ~/.local/bin/scarlett-restaurar
-exec --no-startup-id flameshot
-exec --no-startup-id /opt/urserver/urserver-start --no-manager --no-notify
+# --- Ajustes específicos de cada máquina (monitor, autostart extra, atajos propios) ---
+# Se leen de ~/.config/i3-arasaka/local.conf; x11/install.sh lo crea vacío si no existe
+# y nunca lo sobrescribe. Ejemplo en x11/i3/local.conf.example.
+include $HOME/.config/i3-arasaka/local.conf
 
 # --- Arasaka: wallpaper, eww, picom y dunst los gestiona arasaka-autostart ---
 # exec_always: se relanza en cada reload/restart y el script evita duplicados.

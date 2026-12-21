@@ -30,6 +30,12 @@ ghostty is not packaged for Debian: build the release tarball with zig 0.17.x us
 The session entry (`/usr/share/xsessions/*.desktop`) must point to `/usr/local/bin/i3-arasaka-session`
 (copy of `x11/bin/arasaka-session`; the login manager cannot read a `700` home).
 
+## Per-machine settings
+
+The i3 config contains nothing specific to one machine. Monitor mode (`xrandr`), extra autostart apps and personal
+shortcuts go in `~/.config/i3-arasaka/local.conf`, which the config pulls in with `include`. `install.sh` creates it
+empty the first time and never overwrites it. Copy `x11/i3/local.conf.example` as a starting point.
+
 ## Lock screen
 
 - `x11/install.sh` generates `~/.config/i3-arasaka/lock-bg.png` at the real monitor size (xrandr). After changing resolution, run `x11/install.sh` again (or `bin/arasaka-lock-bg --out ~/.config/i3-arasaka/lock-bg.png`). `ARASAKA_LOCK_SIZE=WxH` forces a size.

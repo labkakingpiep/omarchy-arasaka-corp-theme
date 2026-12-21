@@ -1,0 +1,25 @@
+# Ejemplo de ~/.config/i3-arasaka/local.conf (ajustes de UNA máquina; copiar y adaptar).
+# Se incluye desde el config de i3 con `include`; este archivo nunca lo toca install.sh.
+
+# Monitor: resolución y frecuencia (antes del wallpaper, que lee xrandr).
+# Consulta tu salida con `xrandr --query`.
+exec_always --no-startup-id xrandr --output DP-2 --mode 5120x1440 --rate 119.98
+
+# Autostart extra
+exec --no-startup-id flameshot
+#exec --no-startup-id ~/.local/bin/scarlett-restaurar
+#exec --no-startup-id /opt/urserver/urserver-start --no-manager --no-notify
+
+# Captura con flameshot
+bindsym --release Mod1+p exec --no-startup-id flameshot gui
+
+# Modo "enfoque centrado" para ultrawide (márgenes laterales grandes)
+bindsym $mod+z gaps horizontal current toggle 1100
+bindsym $mod+Shift+z gaps horizontal current set 600; gaps top current set 80; gaps bottom current set 8
+bindsym $mod+Ctrl+z gaps outer current set 8
+
+# Scripts propios (ajusta las rutas)
+#bindsym $mod+g exec --no-startup-id ~/.config/i3/scripts/agrandar-ventana.sh grow
+#bindsym $mod+Shift+g exec --no-startup-id ~/.config/i3/scripts/agrandar-ventana.sh shrink
+#bindsym Mod1+Tab exec --no-startup-id ~/.config/i3/scripts/ciclar-ventanas.sh
+#bindsym $mod+m exec rofi -e "$(cat ~/atajos-i3.txt)"

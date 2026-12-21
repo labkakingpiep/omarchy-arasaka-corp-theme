@@ -41,6 +41,8 @@ put() { # put <origen> <destino>
 }
 
 put "$SRC/i3/config" "$DEST/config"
+# ajustes por máquina: se crea vacío una vez y nunca se pisa (ver i3/local.conf.example)
+[ -e "$DEST/local.conf" ] || : > "$DEST/local.conf"
 [ -f "$SRC/i3/i3status.conf" ] && put "$SRC/i3/i3status.conf" "$DEST/i3status.conf"
 
 for f in "$SRC"/bin/*; do put "$f" "$DEST/bin/$(basename "$f")"; done
