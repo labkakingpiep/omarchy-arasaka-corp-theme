@@ -65,6 +65,8 @@ The whole desktop (top bar, HUD cards, wallpaper, ghostty, rofi, dunst, screensa
 ![X11 desktop](screenshots/x11/desktop.png)
 ![X11 Ghostty](screenshots/x11/ghostty.png)
 ![X11 rofi launcher](screenshots/x11/rofi.png)
+![X11 lock screen: animation](screenshots/x11/lock-saver.png)
+![X11 lock screen: password dialog](screenshots/x11/lock-dialog.png)
 
 ### Upstream (Omarchy / Hyprland)
 The images below come from the original project by Xkalin1990 and show the Hyprland version, not the X11 port.
