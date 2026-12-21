@@ -18,8 +18,8 @@ bindsym $mod+z gaps horizontal current toggle 1100
 bindsym $mod+Shift+z gaps horizontal current set 600; gaps top current set 80; gaps bottom current set 8
 bindsym $mod+Ctrl+z gaps outer current set 8
 
-# Scripts propios (ajusta las rutas)
-#bindsym $mod+g exec --no-startup-id ~/.config/i3/scripts/agrandar-ventana.sh grow
-#bindsym $mod+Shift+g exec --no-startup-id ~/.config/i3/scripts/agrandar-ventana.sh shrink
-#bindsym Mod1+Tab exec --no-startup-id ~/.config/i3/scripts/ciclar-ventanas.sh
+# Scripts incluidos en el repo (x11/bin): ancho de ventana con el margen lateral y ciclar ventanas
+bindsym $mod+g exec --no-startup-id $HOME/.config/i3-arasaka/bin/agrandar-ventana grow
+bindsym $mod+Shift+g exec --no-startup-id $HOME/.config/i3-arasaka/bin/agrandar-ventana shrink
+bindsym Mod1+Tab exec --no-startup-id $HOME/.config/i3-arasaka/bin/ciclar-ventanas
 #bindsym $mod+m exec rofi -e "$(cat ~/atajos-i3.txt)"

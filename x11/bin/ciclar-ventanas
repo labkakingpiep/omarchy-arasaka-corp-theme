@@ -1,0 +1,8 @@
+#!/bin/bash
+# Pasa a la siguiente ventana de la lista (todas las ventanas, en orden del árbol de i3)
+tree=$(i3-msg -t get_tree)
+ids=$(echo "$tree" | jq -r '.. | objects | select(.window? != null and .window != null and .type=="con" and (.window_properties.class != "i3bar")) | .id')
+foc=$(echo "$tree" | jq -r '.. | objects | select(.focused? == true) | .id' | head -1)
+[ -z "$ids" ] && exit 0
+sig=$(echo "$ids" | awk -v f="$foc" 'NR==1{p=$0} {if(t){print; exit} if($0==f)t=1} END{if(t&&!done)print p}' | head -1)
+[ -n "$sig" ] && i3-msg "[con_id=$sig] focus" >/dev/null

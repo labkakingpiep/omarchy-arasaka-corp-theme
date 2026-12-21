@@ -1,0 +1,45 @@
+#!/bin/sh
+# Uso: agrandar-ventana grow|shrink
+# Cambia el ancho de la ventana enfocada usando el margen lateral,
+# sin quitarle espacio a las demas.
+paso=100
+
+# id, ancho, flotante y lado de la ventana enfocada; margen libre de ese lado
+info() {
+  i3-msg -t get_tree | jq -r '
+    . as $t
+    | [$t | .. | objects | select(.type?=="workspace") | select(any(.. | objects; .focused? == true))][0] as $ws
+    | [$ws | .. | objects | select(.window? != null)] as $all
+    | ($all[] | select(.focused)) as $f
+    | [$all[] | select(.floating | endswith("_on") | not)] as $tiled
+    | [$t.nodes[] | select(.name != "__i3") | select(any(.. | objects; .id? == $ws.id))][0].rect as $o
+    | (if ($tiled | length) > 1 and $f.rect.x == ([$tiled[].rect.x] | max) then "right" else "left" end) as $lado
+    | (if $lado == "left" then ([$tiled[].rect.x] | min) - $o.x
+       else $o.x + $o.width - ([$tiled[].rect | .x + .width] | max) end) as $libre
+    | "\($f.id) \($f.rect.width) \($f.floating | endswith("_on")) \($lado) \($libre)"'
+}
+
+set -- "$1" $(info)
+[ -n "$2" ] || exit 0
+accion=$1 id=$2 ancho=$3 flota=$4 lado=$5 libre=$6
+
+if [ "$flota" = true ]; then
+  exec i3-msg "resize $accion width $paso px"
+fi
+
+if [ "$accion" = grow ]; then
+  [ "$libre" -ge $((paso + 30)) ] || exit 0
+  meta=$((ancho + paso)) op=minus
+else
+  [ "$ancho" -ge $((paso + 300)) ] || exit 0
+  meta=$((ancho - paso)) op=plus
+fi
+
+i3-msg "gaps $lado current $op $paso" >/dev/null
+# el primer ajuste de i3 puede pasarse: se repite hasta llegar al ancho buscado
+for _ in 1 2 3; do
+  i3-msg "[con_id=$id] resize set width $meta px" >/dev/null 2>&1 || break
+  set -- $(info)
+  d=$(($2 - meta))
+  [ "${d#-}" -le 2 ] && break
+done
