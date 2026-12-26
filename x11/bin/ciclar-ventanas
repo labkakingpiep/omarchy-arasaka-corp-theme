@@ -1,8 +1,18 @@
 #!/bin/bash
-# Pasa a la siguiente ventana de la lista (todas las ventanas, en orden del árbol de i3)
+# Pasa a la siguiente ventana de la lista (todas las ventanas, en orden del árbol de i3).
+# i3 quita la pantalla completa al enfocar otra ventana del mismo escritorio: aquí se
+# anota con una marca oculta (_fs_<id>) y se devuelve al volver a esa ventana.
 tree=$(i3-msg -t get_tree)
-ids=$(echo "$tree" | jq -r '.. | objects | select(.window? != null and .window != null and .type=="con" and (.window_properties.class != "i3bar")) | .id')
-foc=$(echo "$tree" | jq -r '.. | objects | select(.focused? == true) | .id' | head -1)
-[ -z "$ids" ] && exit 0
-sig=$(echo "$ids" | awk -v f="$foc" 'NR==1{p=$0} {if(t){print; exit} if($0==f)t=1} END{if(t&&!done)print p}' | head -1)
-[ -n "$sig" ] && i3-msg "[con_id=$sig] focus" >/dev/null
+read -r foc fs sig volver < <(jq -r '
+  def ventanas: if .type == "dockarea" then empty
+    elif .window != null then . else (.nodes[], .floating_nodes[]) | ventanas end;
+  [ventanas] as $v
+  | ([$v[].focused] | index(true)) as $i
+  | (if $i == null then {id: 0, fullscreen_mode: 0} else $v[$i] end) as $f
+  | (if ($v | length) == 0 then {id: 0} else $v[((($i // -1) + 1) % ($v | length))] end) as $s
+  | "\($f.id) \($f.fullscreen_mode) \($s.id) \(($s.marks // []) | any(startswith("_fs_")))"' <<<"$tree")
+[ "${sig:-0}" = 0 ] || [ "$sig" = "$foc" ] && exit 0
+[ "$fs" != 0 ] && i3-msg "[con_id=$foc] mark --add _fs_$foc" >/dev/null
+i3-msg "[con_id=$sig] focus" >/dev/null
+[ "$volver" = true ] && i3-msg "[con_id=$sig] fullscreen enable; [con_id=$sig] unmark _fs_$sig" >/dev/null
+exit 0
