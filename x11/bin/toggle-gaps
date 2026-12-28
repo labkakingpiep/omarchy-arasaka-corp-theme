@@ -1,0 +1,16 @@
+#!/bin/bash
+# Márgenes laterales para centrar el contenido, proporcionales al ancho del monitor enfocado.
+# Uso: toggle-gaps            alterna entre 0 y 20 % por lado
+#      toggle-gaps <fracción> fija ese margen (0.08 = 8 % por lado; 0 lo quita)
+read -r ws ancho < <(jq -rn --argjson w "$(i3-msg -t get_workspaces)" --argjson o "$(i3-msg -t get_outputs)" '
+  ($w[] | select(.focused)) as $f | "\($f.name | @base64) \($o[] | select(.name == $f.output) | .rect.width)"')
+[ -n "$ancho" ] || exit 1
+
+frac="$1"
+if [ -z "$frac" ]; then
+  actual=$(i3-msg -t get_tree | jq -r --arg w "$ws" \
+    'first(.. | objects | select(.type? == "workspace" and (.name | @base64) == $w) | .gaps.left) // 0')
+  if [ "${actual:-0}" -gt 0 ]; then frac=0; else frac=0.20; fi
+fi
+gap=$(LC_ALL=C awk -v w="$ancho" -v f="$frac" 'BEGIN{printf "%d", w*f}')
+i3-msg "gaps left current set $gap, gaps right current set $gap" >/dev/null

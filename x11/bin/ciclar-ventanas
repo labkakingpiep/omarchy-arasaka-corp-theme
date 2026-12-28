@@ -4,7 +4,7 @@
 # anota con una marca oculta (_fs_<id>) y se devuelve al volver a esa ventana.
 tree=$(i3-msg -t get_tree)
 read -r foc fs sig volver < <(jq -r '
-  def ventanas: if .type == "dockarea" then empty
+  def ventanas: if .type == "dockarea" or .name == "__i3" then empty
     elif .window != null then . else (.nodes[], .floating_nodes[]) | ventanas end;
   [ventanas] as $v
   | ([$v[].focused] | index(true)) as $i

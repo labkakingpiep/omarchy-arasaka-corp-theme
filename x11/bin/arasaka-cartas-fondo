@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Mantiene las tarjetas eww ('Eww - card-*') detrás de las ventanas.
+
+eww las recrea encima de todo al recargar o editar su config. Este vigilante escucha
+las ventanas que aparecen en la raíz y baja las tarjetas al fondo. No sondea.
+"""
+import ctypes as C, fcntl, os, select, sys, time
+
+PREFIJO = b"Eww - card-"
+SUBSTRUCTURE_NOTIFY = 1 << 19
+MAP_NOTIFY = 19
+
+cerrojo = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"),
+               "arasaka-cartas-fondo%s.lock" % os.environ.get("DISPLAY", "").replace("/", "_")), "w")
+try:
+    fcntl.flock(cerrojo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except OSError:
+    sys.exit(0)  # ya hay uno
+
+X = C.CDLL("libX11.so.6")
+W, D = C.c_ulong, C.c_void_p
+
+
+class MapEvent(C.Structure):
+    _fields_ = [("type", C.c_int), ("serial", W), ("send_event", C.c_int), ("display", D),
+                ("event", W), ("window", W), ("override_redirect", C.c_int)]
+
+
+class Event(C.Union):
+    _fields_ = [("type", C.c_int), ("map", MapEvent), ("pad", C.c_long * 24)]
+
+
+def firma(f, res, *args):
+    f.restype, f.argtypes = res, list(args)
+
+
+firma(X.XOpenDisplay, D, C.c_char_p)
+firma(X.XDefaultRootWindow, W, D)
+firma(X.XSelectInput, C.c_int, D, W, C.c_long)
+firma(X.XNextEvent, C.c_int, D, C.POINTER(Event))
+firma(X.XPending, C.c_int, D)
+firma(X.XConnectionNumber, C.c_int, D)
+firma(X.XLowerWindow, C.c_int, D, W)
+firma(X.XFetchName, C.c_int, D, W, C.POINTER(C.c_void_p))
+firma(X.XFree, C.c_int, C.c_void_p)
+firma(X.XFlush, C.c_int, D)
+firma(X.XQueryTree, C.c_int, D, W, C.POINTER(W), C.POINTER(W), C.POINTER(C.POINTER(W)), C.POINTER(C.c_uint))
+# Una ventana puede cerrarse antes de que la miremos: ignorar ese error en vez de morir.
+ignorar = C.CFUNCTYPE(C.c_int, D, D)(lambda d, e: 0)
+X.XSetErrorHandler(ignorar)
+
+dpy = X.XOpenDisplay(None)
+if not dpy:
+    sys.exit("arasaka-cartas-fondo: no puedo abrir el display X")
+raiz = X.XDefaultRootWindow(dpy)
+
+
+def es_tarjeta(win):
+    p = C.c_void_p()
+    if not X.XFetchName(dpy, win, C.byref(p)) or not p.value:
+        return False
+    nombre = C.string_at(p.value)
+    X.XFree(p)
+    return nombre.startswith(PREFIJO)
+
+
+def bajar_todas():
+    r, padre, hijos, n = W(), W(), C.POINTER(W)(), C.c_uint()
+    if X.XQueryTree(dpy, raiz, C.byref(r), C.byref(padre), C.byref(hijos), C.byref(n)) and hijos:
+        for win in hijos[:n.value]:
+            if es_tarjeta(win):
+                X.XLowerWindow(dpy, win)
+        X.XFree(hijos)
+    X.XFlush(dpy)
+
+
+X.XSelectInput(dpy, raiz, SUBSTRUCTURE_NOTIFY)
+bajar_todas()
+repasos = []  # eww a veces vuelve a subir la tarjeta justo después de crearla
+ev = Event()
+while True:
+    while X.XPending(dpy):
+        X.XNextEvent(dpy, C.byref(ev))
+        if ev.type == MAP_NOTIFY and es_tarjeta(ev.map.window):
+            bajar_todas()
+            t = time.monotonic()
+            repasos = [t + 0.3, t + 1, t + 3]
+    espera = max(0, repasos[0] - time.monotonic()) if repasos else None
+    listo, _, _ = select.select([X.XConnectionNumber(dpy)], [], [], espera)
+    if not listo and repasos:
+        repasos.pop(0)
+        bajar_todas()

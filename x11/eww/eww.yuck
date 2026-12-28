@@ -2,8 +2,8 @@
 (defpoll stats :interval "2s"
   :initial '{"cpu":0,"cpu_temp":null,"cpu_mhz":0,"load":0,"threads":0,"cpu_model":"","cores":[],"history":[],"mem":{"used_kib":0,"total_kib":1,"pct":0},"swap":{"used_kib":0,"pct":0},"gpu":{"name":"","pct":null}}'
   `$HOME/.config/i3-arasaka/bin/arasaka-stats`)
-(defpoll battery :interval "10s"
-  :initial '{"present":false,"pct":100,"state":"ac","remaining":"","watts":0,"cycles":0}'
+(defpoll battery :interval "3s"
+  :initial '{"present":false,"plugged":true,"pct":100,"state":"ac","remaining":"","watts":0,"cycles":0}'
   `$HOME/.config/i3-arasaka/bin/arasaka-battery`)
 (defpoll power :interval "5s" :initial "unavailable"
   `$HOME/.config/i3-arasaka/bin/arasaka-power get`)
@@ -12,8 +12,8 @@
 (defpoll clock :interval "10s" `date '+%A %H:%M'`)
 (defpoll vol :interval "2s" :initial "—"
   `wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | awk '{if ($3=="[MUTED]") print "MUTE"; else printf "%d%%", $2*100}'`)
-(defpoll net :interval "10s" :initial "󰖪"
-  `nmcli -t -f TYPE,STATE dev 2>/dev/null | awk -F: '$2=="connected"{t=$1} END{print (t=="wifi")?"󰖩":(t=="ethernet")?"󰈀":"󰖪"}'`)
+(defpoll net :interval "15s" :initial "󰖪"
+  `$HOME/.config/i3-arasaka/bin/arasaka-net`)
 
 ;; ---------- piezas comunes ----------
 (defwidget card [code height]
@@ -84,7 +84,7 @@
 (defwidget pwr-card []
   (card :code "MODE" :height 185
     (head :glyph "󰌪" :title "POWER PROFILE"
-          :sub {power == "unavailable" ? "UNAVAILABLE" : "${power == 'saver' ? 'SAVER' : (power == 'balanced' ? 'BALANCED' : 'PERFORMANCE')} · ${battery.present ? (battery.state == 'discharging' ? 'ON BATTERY' : 'ON AC') : 'ON AC'}"})
+          :sub {power == "unavailable" ? "UNAVAILABLE" : "${power == 'saver' ? 'SAVER' : (power == 'balanced' ? 'BALANCED' : 'PERFORMANCE')} · ${battery.plugged ? 'ON AC' : 'ON BATTERY'}"})
     (box :class "prof-row" :space-evenly true
       (prof :id "saver" :glyph "󰌪" :label "SAVER")
       (prof :id "balanced" :glyph "󰾅" :label "BALANCED")
@@ -105,6 +105,13 @@
     (label :class "stat-glyph" :text glyph)
     (label :class "stat-text" :text text)))
 
+;; Corriente: enchufe celeste "AC". Solo batería: pila amarilla "BAT" (fondo rojo con 15 % o menos).
+(defwidget bat-stat []
+  (box :class "stat ${battery.plugged ? 'bat-ac' : (battery.pct <= 15 ? 'bat-low' : 'bat-on')}"
+       :space-evenly false :visible {battery.present}
+    (label :class "stat-glyph" :text {battery.plugged ? "󰚥" : "󰁹"})
+    (label :class "stat-text" :text "${battery.plugged ? 'AC' : 'BAT'} ${battery.pct}%")))
+
 (defwidget bar []
   (centerbox :class "bar-root" :orientation "h"
     (box :class "bar-left" :halign "start" :space-evenly false
@@ -117,16 +124,17 @@
       (stat :glyph "󰘚" :text "RAM ${stats.mem.pct}%")
       (stat :glyph "󰓃" :text vol)
       (label :class "stat-glyph" :text net)
+      (bat-stat)
       (systray :class "tray" :spacing 8 :icon-size 20 :prepend-new true))))
 
 ;; ---------- ventanas ----------
-(defwindow bar :monitor 0 :stacking "fg" :windowtype "dock" :focusable false
+(defwindow bar :monitor '["<primary>", 0]' :stacking "fg" :windowtype "dock" :focusable false
   :reserve (struts :side "top" :distance "48px")
   :geometry (geometry :x "0px" :y "0px" :width "100%" :height "48px" :anchor "top center")
   (bar))
-(defwindow card-sys :monitor 0 :stacking "bg" :windowtype "desktop" :wm-ignore true :focusable false
+(defwindow card-sys :monitor '["<primary>", 0]' :stacking "bg" :windowtype "desktop" :wm-ignore true :focusable false
   :geometry (geometry :x "42px" :y "80px" :width "400px" :height "298px" :anchor "top left")
   (sys-card))
-(defwindow card-pwr :monitor 0 :stacking "bg" :windowtype "desktop" :wm-ignore true :focusable false
+(defwindow card-pwr :monitor '["<primary>", 0]' :stacking "bg" :windowtype "desktop" :wm-ignore true :focusable false
   :geometry (geometry :x "42px" :y "396px" :width "400px" :height "185px" :anchor "top left")
   (pwr-card))

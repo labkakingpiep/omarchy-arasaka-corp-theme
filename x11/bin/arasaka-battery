@@ -1,14 +1,21 @@
 #!/bin/bash
 # Emite JSON de batería. Env de prueba: ARASAKA_PS (default /sys/class/power_supply).
 PS="${ARASAKA_PS:-/sys/class/power_supply}"
+# plugged: lo dice el cargador, no la batería (enchufado puede estar "Not charging" o incluso descargando).
+plugged=""
+for d in "$PS"/*; do
+  [ "$(cat "$d/type" 2>/dev/null)" = Mains ] || continue
+  if [ "$(cat "$d/online" 2>/dev/null)" = 1 ]; then plugged=true; break; else plugged=false; fi
+done
 bat=""
 for d in "$PS"/BAT*; do [ -d "$d" ] && bat="$d" && break; done
 if [ -z "$bat" ]; then
-  echo '{"present":false,"pct":100,"state":"ac","remaining":"","watts":0,"cycles":0}'; exit 0
+  echo '{"present":false,"plugged":true,"pct":100,"state":"ac","remaining":"","watts":0,"cycles":0}'; exit 0
 fi
 rd() { cat "$bat/$1" 2>/dev/null; }
 pct=$(rd capacity); pct=${pct:-0}
 case "$(rd status)" in Charging) st=charging ;; Discharging) st=discharging ;; Full|"Not charging") st=full ;; *) st=ac ;; esac
+if [ -z "$plugged" ]; then [ "$st" = discharging ] && plugged=false || plugged=true; fi
 cycles=$(rd cycle_count); cycles=${cycles:-0}
 en=$(rd energy_now); pw=$(rd power_now)
 if [ -z "$pw" ]; then  # baterías por carga: µA * µV
@@ -21,5 +28,5 @@ if [ "$st" = discharging ] && [ "$pw" -gt 0 ]; then
   mins=$(( en * 60 / pw )); remaining="$((mins/60))h $((mins%60))m"
 fi
 watts=$(awk -v p="$pw" 'BEGIN{printf "%.1f", p/1000000}')
-jq -nc --argjson pct "$pct" --arg st "$st" --arg rem "$remaining" --argjson w "$watts" --argjson c "$cycles" \
-  '{present:true,pct:$pct,state:$st,remaining:$rem,watts:$w,cycles:$c}'
+jq -nc --argjson pct "$pct" --arg st "$st" --arg rem "$remaining" --argjson w "$watts" --argjson c "$cycles" --argjson pl "$plugged" \
+  '{present:true,plugged:$pl,pct:$pct,state:$st,remaining:$rem,watts:$w,cycles:$c}'

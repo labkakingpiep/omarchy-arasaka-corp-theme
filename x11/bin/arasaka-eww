@@ -1,0 +1,30 @@
+#!/bin/bash
+# (Re)inicia eww: barra y tarjetas. Lo usan arasaka-autostart y arasaka-monitor-hotplug.
+BASE="${ARASAKA_HOME:-$HOME/.config/i3-arasaka}"
+EW="$(command -v eww || echo "$HOME/.local/bin/eww")"; C="$BASE/eww"
+[ -x "$EW" ] || exit 0
+
+# De a uno por vez: dos arranques simultáneos dejaban dos eww y todo duplicado. -o no hereda el cerrojo a eww
+if [ -z "$ARASAKA_EWW_LOCKED" ]; then
+  export ARASAKA_EWW_LOCKED=1
+  exec flock -o -w 60 "${XDG_RUNTIME_DIR:-/tmp}/arasaka-eww.lock" "$0" "$@"
+fi
+
+pkill -u "$UID" -x eww 2>/dev/null
+# esperar a que el anterior termine; si no, open-many puede levantar otro
+for _ in $(seq 25); do pgrep -u "$UID" -x eww >/dev/null || break; sleep 0.2; done
+pkill -KILL -u "$UID" -x eww 2>/dev/null   # si alguno ignoró el TERM
+sleep 0.5
+setsid "$EW" -c "$C" daemon >/dev/null 2>&1 &
+for _ in $(seq 20); do timeout 2 "$EW" -c "$C" ping >/dev/null 2>&1 && break; sleep 0.5; done
+timeout 30 "$EW" -c "$C" --no-daemonize open-many bar card-sys card-pwr >/dev/null 2>&1
+
+# Las tarjetas son override-redirect y se crean encima de todo. arasaka-cartas-fondo las baja;
+# estas dos pasadas cubren el caso de que no esté corriendo.
+command -v xdotool >/dev/null || exit 0
+for espera in 1 2; do
+  sleep "$espera"
+  # shellcheck disable=SC2046
+  "$BASE/bin/arasaka-lower" $(xdotool search --name '^Eww - card-' 2>/dev/null)
+done
+exit 0

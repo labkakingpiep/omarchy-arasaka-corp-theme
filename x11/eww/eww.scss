@@ -64,4 +64,8 @@ $cyan: #5DF4FE; $rose: #D85C60; $text: #FCFCFC; $dim: #A1A9B1; $yellow: #FDF500;
 .stat-glyph { color: $red; font-size: 15px; margin-right: 6px; margin-left: 18px; }
 .stat .stat-glyph { margin-left: 0; }
 .stat-text { color: $rose; font-size: 13px; }
+.bat-ac .stat-glyph, .bat-ac .stat-text { color: $cyan; }
+.bat-on .stat-glyph, .bat-on .stat-text { color: $yellow; font-weight: bold; }
+.bat-low { background-color: $red; padding: 0 8px; }
+.bat-low .stat-glyph, .bat-low .stat-text { color: $bg; font-weight: bold; }
 .tray { margin-left: 18px; }

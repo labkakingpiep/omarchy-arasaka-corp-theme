@@ -26,8 +26,8 @@ ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   [ "$(grep -c ':wm-ignore true' "$ROOT/x11/eww/eww.yuck")" -ge 2 ]
 }
 
-@test "autostart baja las cartas al fondo tras abrirlas (arasaka-lower)" {
-  grep -q 'arasaka-lower' "$ROOT/x11/bin/arasaka-autostart"
+@test "al abrir eww se bajan las cartas al fondo (arasaka-lower)" {
+  grep -q 'arasaka-lower' "$ROOT/x11/bin/arasaka-eww"
 }
 
 @test "la barra sí es dock gestionado (sin wm-ignore)" {

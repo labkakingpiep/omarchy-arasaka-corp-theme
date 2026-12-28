@@ -1,0 +1,21 @@
+#!/bin/bash
+# arasaka-net: icono de red para la barra. Añade "!" si hay red pero no internet.
+# Env de prueba: ARASAKA_NMCLI, ARASAKA_NET_URL.
+NM="${ARASAKA_NMCLI:-nmcli}"
+URL="${ARASAKA_NET_URL:-http://connectivity-check.ubuntu.com/}"
+
+# loopback también figura como "connected": solo cuentan wifi y cable (gana el cable).
+tipo=$("$NM" -t -f TYPE,STATE dev 2>/dev/null |
+  awk -F: '$2=="connected"&&($1=="wifi"||$1=="ethernet")&&t!="ethernet"{t=$1} END{print t}')
+case "$tipo" in
+  wifi) icono="󰖩" ;;
+  ethernet) icono="󰈀" ;;
+  *) echo "󰖪"; exit 0 ;;
+esac
+
+# Con internet responde 204; un portal cautivo devuelve otra cosa.
+# Dos intentos, para que un corte puntual no encienda el aviso.
+for _ in 1 2; do
+  [ "$(curl -s -m 4 -o /dev/null -w '%{http_code}' "$URL" 2>/dev/null)" = 204 ] && { echo "$icono"; exit 0; }
+done
+echo "$icono!"

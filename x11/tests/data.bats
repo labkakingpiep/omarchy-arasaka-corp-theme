@@ -78,6 +78,28 @@ setup() {
   echo "$output" | jq -e '.present==true and .pct==47 and .state=="discharging" and .watts==8.2 and .cycles==114 and .remaining=="2h 26m"'
 }
 
+@test "battery: enchufado aunque la batería diga Not charging o se descargue" {
+  mkdir -p "$ARASAKA_PS/BAT0" "$ARASAKA_PS/AC"
+  echo 80 > "$ARASAKA_PS/BAT0/capacity"; echo Mains > "$ARASAKA_PS/AC/type"; echo 1 > "$ARASAKA_PS/AC/online"
+  for s in "Not charging" Discharging; do
+    echo "$s" > "$ARASAKA_PS/BAT0/status"
+    "$BIN/arasaka-battery" | jq -e '.plugged==true'
+  done
+}
+
+@test "battery: cargador desconectado es plugged=false" {
+  mkdir -p "$ARASAKA_PS/BAT0" "$ARASAKA_PS/AC"
+  echo 80 > "$ARASAKA_PS/BAT0/capacity"; echo Discharging > "$ARASAKA_PS/BAT0/status"
+  echo Mains > "$ARASAKA_PS/AC/type"; echo 0 > "$ARASAKA_PS/AC/online"
+  "$BIN/arasaka-battery" | jq -e '.plugged==false'
+}
+
+@test "battery: sin cargador visible se deduce del estado; sin batería es plugged=true" {
+  "$BIN/arasaka-battery" | jq -e '.present==false and .plugged==true'
+  mkdir -p "$ARASAKA_PS/BAT0"; echo 80 > "$ARASAKA_PS/BAT0/capacity"; echo Discharging > "$ARASAKA_PS/BAT0/status"
+  "$BIN/arasaka-battery" | jq -e '.plugged==false'
+}
+
 @test "power get: mapea power-saver -> saver" {
   printf '#!/bin/sh\n[ "$1" = get ] && echo power-saver\n' > "$BATS_TEST_TMPDIR/stub/ppctl"; chmod +x "$BATS_TEST_TMPDIR/stub/ppctl"
   ARASAKA_PPCTL="$BATS_TEST_TMPDIR/stub/ppctl" run "$BIN/arasaka-power" get
