@@ -14,9 +14,9 @@ done
 [ -n "$OUT" ] || { echo "arasaka-lock-bg: falta --out" >&2; exit 2; }
 
 if [ -z "$SIZE" ] && command -v xrandr >/dev/null 2>&1; then
-  SIZE="$(xrandr --current 2>/dev/null | awk '/\*/{print $1; exit}')"
+  SIZE="$(xrandr --current 2>/dev/null | awk '/\*/{sub(/[^0-9x].*/, "", $1); print $1; exit}')"
 fi
-[[ "$SIZE" =~ ^([0-9]+)x([0-9]+)$ ]] || { echo "arasaka-lock-bg: no pude leer la resolución con xrandr; use --size WxH" >&2; exit 1; }
+[[ "$SIZE" =~ ^([0-9]+)x([0-9]+) ]] || { echo "arasaka-lock-bg: no pude leer la resolución con xrandr; use --size WxH" >&2; exit 1; }
 W="${BASH_REMATCH[1]}"; H="${BASH_REMATCH[2]}"
 
 command -v magick >/dev/null 2>&1 || { echo "arasaka-lock-bg: falta ImageMagick (magick)" >&2; exit 1; }
@@ -26,17 +26,19 @@ JP="$(fc-match -f '%{file}' ':lang=ja' 2>/dev/null)"
 [ -n "$MONO" ] || MONO="DejaVu-Sans-Mono-Bold"; [ -n "$MONO_R" ] || MONO_R="DejaVu-Sans-Mono"; [ -n "$JP" ] || JP="$MONO_R"
 
 RED="#FB3048"; WHITE="#FFFFFF"; GRAY="#6b6b6b"
-# escala respecto a una pantalla de 1080 px de alto; el diálogo de xsecurelock mide unos 480x300 px fijos
-read -r S BW CX CY < <(awk -v h="$H" -v w="$W" 'BEGIN{ s=h/1080; bw=int(16*s); if (bw<12) bw=12; printf "%.4f %d %d %d\n", s, bw, int(w/2), int(h/2) }')
+# escala fija 1.0 (referencia 1080p); solo la posición central y la barra se adaptan a la resolución
+read -r S BW CX CY < <(awk -v h="$H" -v w="$W" 'BEGIN{ s=1.0; bw=16; printf "%.4f %d %d %d\n", s, bw, int(w/2), int(h/2) }')
 sc() { awk -v s="$S" -v v="$1" 'BEGIN{ printf "%d", v*s }'; }
 
 # Centro: campo UID (usuario ya escrito) y etiqueta KEY sobre la línea de contraseña de xsecurelock, que dibuja
-# xsecurelock con fuente fija (offsets en px, sin escalar: la línea de entrada en CY+33; el prompt 'Password:' lo vacía arasaka-authproto).
+# xsecurelock con fuente fija (offsets en px, sin escalar: con pixelsize=24 la línea de entrada queda en CY+30, de CX-221 a CX+224; el prompt 'Password:' lo vacía arasaka-authproto).
 # el texto del usuario va escapado (% y \ se interpretan en -annotate) y siempre tras "UID"
 safe="${USER_NAME//\\/\\\\}"; safe="${safe//%/%%}"
 
 DLG_RIGHT_MARGIN=$(( W - CX + 370 ))        # borde derecho del wordmark: 370 px a la izquierda del centro (deja sitio a la etiqueta KEY)
-PT_WORD=$(sc 96); PT_CORP=$(sc 30); PT_SMALL=$(sc 20); PT_VER=$(sc 18); PT_KANJI=$(sc 28)
+# el nombre ocupa unos 450 px; si a la izquierda del cuadro no caben (menos de ~1750 px de ancho), se achica
+wm() { awk -v v="$1" -v a="$((CX - 370 - BW - 40))" 'BEGIN{ f=a/450; if (f>1) f=1; if (f<0.2) f=0.2; printf "%d", v*f }'; }
+PT_WORD=$(wm 96); PT_CORP=$(wm 30); PT_SMALL=$(sc 20); PT_VER=$(sc 18); PT_KANJI=$(sc 28)
 CHARW=$(awk -v p="$PT_SMALL" 'BEGIN{ printf "%d", p*0.6 + 3 }')   # avance de una letra monoespaciada con kerning 3
 
 VERT="$(mktemp --suffix=.png)"; trap 'rm -f "$VERT"' EXIT
@@ -44,17 +46,17 @@ magick -background none -fill "$RED" -font "$MONO_R" -pointsize "$PT_VER" -kerni
 
 magick -size "${W}x${H}" xc:black \
   -fill "$RED" -draw "rectangle 0,0 $((BW-1)),$((H-1))" \
-  -gravity NorthEast -font "$MONO" -pointsize "$PT_WORD" -kerning "$(sc 6)" -fill "$WHITE" \
-    -annotate "+${DLG_RIGHT_MARGIN}+$((CY - $(sc 110)))" "ARASAKA" \
-  -font "$MONO_R" -pointsize "$PT_CORP" -kerning "$(sc 16)" -fill "$GRAY" \
-    -annotate "+${DLG_RIGHT_MARGIN}+$((CY + $(sc 10)))" "CORPORATION" \
+  -gravity NorthEast -font "$MONO" -pointsize "$PT_WORD" -kerning "$(wm 6)" -fill "$WHITE" \
+    -annotate "+${DLG_RIGHT_MARGIN}+$((CY - $(wm 110)))" "ARASAKA" \
+  -font "$MONO_R" -pointsize "$PT_CORP" -kerning "$(wm 16)" -fill "$GRAY" \
+    -annotate "+${DLG_RIGHT_MARGIN}+$((CY + $(wm 10)))" "CORPORATION" \
   -gravity NorthEast -font "$MONO_R" -pointsize "$PT_SMALL" -kerning 3 -fill "$GRAY" \
     -annotate "+$(sc 50)+$(sc 36)" "SESSION: I3 (ARASAKA)" \
   -gravity NorthWest -font "$MONO_R" -pointsize "$PT_SMALL" -kerning 3 -fill "$WHITE" \
     -annotate "+$((CX - 240 - 90))+$((CY - 150))" "UID" \
-  -fill "$RED" -annotate "+$((CX - 232))+$((CY - 150))" "${safe}" \
-  -stroke "$WHITE" -strokewidth 2 -draw "line $((CX - 240)),$((CY - 112)) $((CX + 256)),$((CY - 112))" \
-  -stroke none -fill "$WHITE" -annotate "+$((CX - 240 - 90))+$((CY + 3))" "KEY" \
+  -fill "$WHITE" -annotate "+$((CX - 221))+$((CY - 150))" "${safe}" \
+  -stroke "$WHITE" -strokewidth 2 -draw "line $((CX - 221)),$((CY - 112)) $((CX + 224)),$((CY - 112))" \
+  -stroke none -fill "$WHITE" -annotate "+$((CX - 240 - 90))+$((CY - 8))" "KEY" \
   -gravity SouthEast -font "$JP" -pointsize "$PT_KANJI" -kerning 0 -fill "$WHITE" \
     -annotate "+$(sc 36)+$(sc 36)" "アラサカ社" \
   -stroke "$WHITE" -strokewidth 2 -draw "line $((W - $(sc 36) - $(sc 150) - $(sc 110))),$((H - $(sc 36) - $(sc 16))) $((W - $(sc 36) - $(sc 150) - $(sc 14))),$((H - $(sc 36) - $(sc 16)))" \

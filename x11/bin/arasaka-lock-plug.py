@@ -32,6 +32,7 @@ def main():
         ventana = Gtk.Window(type=Gtk.WindowType.POPUP)
         ventana.set_default_size(ancho, alto)
         ventana.set_size_request(ancho, alto)
+        ventana.override_background_color(Gtk.StateFlags.NORMAL, Gdk.RGBA(0, 0, 0, 1))
         imagen = Gtk.Image.new_from_file(sys.argv[2])
         imagen.set_halign(Gtk.Align.START)
         imagen.set_valign(Gtk.Align.START)

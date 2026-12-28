@@ -66,11 +66,19 @@ fi
 [ -n "$XSCREENSAVER_WINDOW" ] || { echo "arasaka-saver: ejecutar desde xscreensaver (falta XSCREENSAVER_WINDOW)" >&2; exit 1; }
 
 # Tamaño de fuente según la pantalla: el logo es una franja ancha (80 columnas) y en un monitor grande quedaba chico.
+# La altura también limita, para que en un ultrawide no quede desproporcionado.
 # Se elige la fuente para que el logo ocupe ARASAKA_SAVER_FILL (por defecto 100%, el logo tiene márgenes y se ve ~75%) del ancho.
 FILL="${ARASAKA_SAVER_FILL:-1.0}"
-read -r WW _ < <(xwininfo -id "$XSCREENSAVER_WINDOW" | awk '/Width:/{w=$2} /Height:/{h=$2} END{print w, h}')
+read -r WW HH < <(xwininfo -id "$XSCREENSAVER_WINDOW" | awk '/Width:/{w=$2} /Height:/{h=$2} END{print w, h}')
 LOGOCOLS="$(LC_ALL=C.UTF-8 wc -L < "$LOGO")"
-FS="$(awk -v w="${WW:-0}" -v c="${LOGOCOLS:-0}" -v f="$FILL" 'BEGIN{ s=14; if (w>0 && c>0) s=int(w*f/(c*0.8027)); if (s<14) s=14; if (s>72) s=72; print s }')"
+LOGOROWS="$(wc -l < "$LOGO")"
+FS="$(awk -v w="${WW:-0}" -v h="${HH:-0}" -v c="${LOGOCOLS:-0}" -v f="$FILL" 'BEGIN{
+  sw=14; sh=14
+  if (w>0 && c>0) sw=int(w*f/(c*0.8027))
+  if (h>0) sh=int(h*f/1080*29)
+  s=(sw<sh)?sw:sh
+  if (s<14) s=14; if (s>72) s=72; print s
+}')"
 
 exec xterm -into "$XSCREENSAVER_WINDOW" -xrm 'XTerm*allowWindowOps: true' -bg '#000000' -fg '#FB3048' -cr '#000000' \
-  -fa 'DejaVu Sans Mono' -fs "$FS" +sb -b 0 -bw 0 -e "$SELF" --inner
+  -fa 'DejaVu Sans Mono:dpi=96' -fs "$FS" +sb -b 0 -bw 0 -e "$SELF" --inner

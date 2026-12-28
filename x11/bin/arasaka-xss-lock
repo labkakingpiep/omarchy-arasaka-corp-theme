@@ -1,0 +1,17 @@
+#!/bin/bash
+# Mantiene vivo xss-lock (bloquea la pantalla al suspender): suele caerse justo al iniciar sesión
+# ("logind_session_set_idle_hint: Assertion logind_session failed") y nada más lo relanza.
+BASE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+command -v xss-lock >/dev/null || { echo "arasaka-xss-lock: falta xss-lock; la pantalla no se bloqueará al suspender" >&2; exit 1; }
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/arasaka-xss-lock.lock"
+flock -n 9 || exit 0                          # ya hay uno
+trap '[ -n "$pid" ] && kill "$pid" 2>/dev/null; exit 0' TERM INT HUP
+while xset q >/dev/null 2>&1; do              # hasta que se cierre la sesión X
+  inicio=$SECONDS
+  xss-lock --transfer-sleep-lock -- "$BASE/bin/arasaka-lock" 9>&- &
+  pid=$!
+  wait "$pid"; r=$?
+  logger -t arasaka-xss-lock "xss-lock terminó (código $r); se relanza"
+  # si cae enseguida, esperar un poco más
+  if [ $((SECONDS - inicio)) -lt 5 ]; then sleep 3; else sleep 1; fi
+done

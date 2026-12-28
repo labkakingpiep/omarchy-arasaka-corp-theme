@@ -31,6 +31,13 @@ px() { magick "$1" -format "%[fx:int(255*p{$2,$3}.$4)]" info:; }
   [ "$m" -gt 200 ]
 }
 
+@test "bg: en pantallas angostas el nombre no se monta sobre la barra roja" {
+  for z in 1366x768 1500x800 1920x1080; do
+    "$D/bin/arasaka-lock-bg" --size $z --out "$BATS_TEST_TMPDIR/bg.png"
+    [ "$(magick "$BATS_TEST_TMPDIR/bg.png" -crop "16x${z#*x}+0+0" +repage -format %k info:)" -eq 1 ]
+  done
+}
+
 @test "bg: usuario con % y @ no rompe" {
   run "$D/bin/arasaka-lock-bg" --size 800x300 --user 'a%b@c\d' --out "$BATS_TEST_TMPDIR/bg.png"
   [ "$status" -eq 0 ]
@@ -70,6 +77,27 @@ mkpath() { # mkpath <stub>...
   grep -q '^XSECURELOCK_SHOW_USERNAME=0$' "$out"
   grep -q '^XSECURELOCK_SHOW_HOSTNAME=0$' "$out"
   grep -q '^XSECURELOCK_FONT=.*Mono' "$out"
+}
+
+@test "lock: xsecurelock reemplaza al script (si no, retrasa la suspensión) y no cambia los DPI" {
+  mkpath xrandr xdpyinfo
+  printf '#!/bin/bash\necho $$ > "%s/pid"\nexit 7\n' "$BATS_TEST_TMPDIR" > "$P/xsecurelock"; chmod +x "$P/xsecurelock"
+  env -i PATH="$P" HOME="$HOME" "$D/bin/arasaka-lock" & p=$!
+  r=0; wait "$p" || r=$?
+  [ "$r" -eq 7 ]
+  [ "$(cat "$BATS_TEST_TMPDIR/pid")" = "$p" ]
+  [ ! -e "$BATS_TEST_TMPDIR/xrandr.out" ]
+}
+
+@test "lock: la fuente va en píxeles, para que no dependa de los DPI" {
+  grep -q 'XSECURELOCK_FONT=.*:pixelsize=' "$D/bin/arasaka-lock"
+  grep -q ':dpi=96' "$D/bin/arasaka-saver"
+}
+
+@test "bg: acepta modos de xrandr con sufijo (5120x1440_60)" {
+  mkdir -p "$BATS_TEST_TMPDIR/s"; printf '#!/bin/bash\necho "   800x300_60  60.00*"\n' > "$BATS_TEST_TMPDIR/s/xrandr"; chmod +x "$BATS_TEST_TMPDIR/s/xrandr"
+  PATH="$BATS_TEST_TMPDIR/s:$PATH" "$D/bin/arasaka-lock-bg" --out "$BATS_TEST_TMPDIR/bg.png"
+  [ "$(identify -format %wx%h "$BATS_TEST_TMPDIR/bg.png")" = "800x300" ]
 }
 
 @test "lock: desactiva xscreensaver antes de bloquear (si no, retiene el teclado y el mouse)" {
@@ -183,7 +211,8 @@ teardown() { [ -n "$SP" ] && kill "$SP" 2>/dev/null; wait 2>/dev/null; true; }
 }
 
 @test "i3: xss-lock y los atajos de bloqueo usan arasaka-lock" {
-  grep -q '^exec --no-startup-id xss-lock .* -- .*/bin/arasaka-lock$' "$D/config"
+  grep -q '^exec --no-startup-id .*/bin/arasaka-xss-lock$' "$D/config"
+  grep -q 'xss-lock --transfer-sleep-lock -- .*/bin/arasaka-lock"' "$D/bin/arasaka-xss-lock"
   grep -q '^bindsym \$mod+Escape exec --no-startup-id .*/bin/arasaka-lock$' "$D/config"
   grep -q '^bindsym --release Ctrl+Mod1+l exec --no-startup-id .*/bin/arasaka-lock$' "$D/config"
   ! grep -v '^\s*#' "$D/config" | grep -q 'xscreensaver-command -lock'
