@@ -57,3 +57,18 @@ setup() { export ARASAKA_LOCK_SIZE=640x180; D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/
   grep -q '033\[16t' "$D/bin/arasaka-saver"
   grep -q '033\[8;' "$D/bin/arasaka-saver"
 }
+
+# fuente (en puntos a 96 DPI) que arasaka-saver pide a xterm para una ventana de <ancho> <alto>
+fuente() {
+  s="$BATS_TEST_TMPDIR/xt"; mkdir -p "$s"
+  printf '#!/bin/bash\necho "  Width: %s"; echo "  Height: %s"\n' "$1" "$2" > "$s/xwininfo"
+  printf '#!/bin/bash\nwhile [ $# -gt 0 ]; do [ "$1" = -fs ] && echo "$2"; shift; done\n' > "$s/xterm"; chmod +x "$s"/*
+  XSCREENSAVER_WINDOW=1 PATH="$s:$PATH" "$D/bin/arasaka-saver"
+}
+
+@test "arasaka-saver: el logo ocupa el 75 % del ancho en cualquier monitor" {
+  for z in "1366 768" "1920 1080" "2560 1440" "3840 2160" "5120 1440" "7680 2160"; do
+    # 80 columnas; una celda de DejaVu Sans Mono mide 0.6021 del tamaño en píxeles (pt * 96/72)
+    fuente $z | LC_ALL=C awk -v w="${z% *}" '{p=80*$1*96/72*0.6021/w; print w, p; exit !(p>0.74 && p<0.76)}'
+  done
+}
