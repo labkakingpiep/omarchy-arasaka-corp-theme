@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Pantalla de login Arasaka
+Exec=/usr/local/bin/arasaka-login-pantalla
+NoDisplay=true

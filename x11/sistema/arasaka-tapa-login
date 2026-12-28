@@ -1,0 +1,31 @@
+#!/bin/bash
+# Evita que cerrar la tapa suspenda el equipo durante el login si hay un monitor externo conectado.
+# logind no ve los externos de NVIDIA. Dentro de la sesión manda "arasaka-monitor tapa": aquí se suelta.
+DRM="${ARASAKA_DRM:-/sys/class/drm}"
+externo() {
+  local s e
+  for s in "$DRM"/card*-*/status; do
+    e=""
+    case "$s" in *-eDP-*|*-LVDS-*) continue ;; esac
+    { read -r e < "$s"; } 2>/dev/null; [ "$e" = connected ] && return 0
+  done
+  return 1
+}
+pid=""; con_sesion=0
+soltar() { [ -n "$pid" ] && { exec {fd}>&-; wait "$pid" 2>/dev/null; pid=""; }; }
+trap 'soltar; exit 0' TERM INT
+while :; do
+  if pgrep -f 'arasaka-monitor tapa$' >/dev/null; then con_sesion=$((con_sesion + 1)); else con_sesion=0; fi
+  if externo && [ "$con_sesion" -lt 10 ]; then # margen para que la sesión tome el relevo
+    if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
+      # cat espera en la tubería: si este proceso muere, el bloqueo se suelta solo
+      exec {fd}> >(exec systemd-inhibit --what=handle-lid-switch --mode=block --who=arasaka-tapa-login \
+        --why="Monitor externo conectado en el login" cat >/dev/null)
+      pid=$!
+    fi
+  else
+    soltar
+  fi
+  # con la sesión a cargo basta mirar de vez en cuando, por si se cierra
+  if [ "$con_sesion" -ge 10 ]; then sleep 10; else sleep 1; fi
+done

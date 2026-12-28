@@ -1,0 +1,12 @@
+[Unit]
+Description=No suspender al cerrar la tapa en el login con monitor externo
+After=systemd-logind.service dbus.service
+Before=display-manager.service
+
+[Service]
+ExecStart=/usr/local/bin/arasaka-tapa-login
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

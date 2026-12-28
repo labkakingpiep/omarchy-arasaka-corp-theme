@@ -1,0 +1,506 @@
+#!/usr/bin/env python3
+"""Elige cómo usar los monitores y recuerda la elección para cada conjunto de monitores conectados.
+
+  arasaka-monitor                       menú (rofi)
+  arasaka-monitor laptop                solo la pantalla integrada
+  arasaka-monitor externo               solo el/los externos, integrada apagada
+  arasaka-monitor extender [derecha|izquierda] [--principal laptop|externo]
+  arasaka-monitor espejo                lo mismo en todas
+  arasaka-monitor estado                qué hay conectado y qué se recuerda
+  arasaka-monitor olvidar               borra lo recordado para los monitores actuales
+  arasaka-monitor restaurar             aplica lo recordado (o el valor por defecto); lo usa el hotplug
+  arasaka-monitor vigilar               aplica "restaurar" al conectar/desconectar un monitor
+  arasaka-monitor tapa                  con un externo encendido, cerrar la tapa no suspende (ni bloquea)
+Opciones: --dry-run (solo muestra el comando xrandr), --si (no pide confirmación)
+
+Al cambiar pide confirmar: si no se confirma en 15 s vuelve a lo anterior, por si la pantalla quedó en negro.
+"""
+import fcntl, glob, hashlib, json, os, re, subprocess, sys, time
+
+BASE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+CONF = os.environ.get("ARASAKA_MONITOR_CONF", os.path.join(BASE, "monitores.json"))
+XRANDR = os.environ.get("ARASAKA_XRANDR", "xrandr")
+ESCRITORIOS = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "arasaka-escritorios.json")
+UW_NAME = "5120x1440_60"
+UW_LINE = "469.00 5120 5168 5200 5280 1440 1443 1453 1481 +hsync -vsync".split()
+SEGUNDOS = 15
+HZ = "_hz"      # clave de monitores.json con [resolución, frecuencia] de cada monitor
+
+
+def leer(probar=False):
+    """Salidas de xrandr. Sin probar=True usa --current, que no vuelve a sondear los monitores."""
+    cmd = [XRANDR, "--verbose"] + ([] if probar else ["--current"])
+    salidas, o, en_edid = [], None, False
+    for l in subprocess.run(cmd, capture_output=True, text=True, check=True).stdout.splitlines():
+        m = re.match(r"(\S+) (connected|disconnected)( primary)?(?: (\d+)x(\d+)\+(\d+)\+(\d+))?", l)
+        if m:
+            mm = re.search(r"(\d+)mm x (\d+)mm", l)
+            o = dict(nombre=m[1], con=m[2] == "connected", prim=bool(m[3]), activa=m[4] is not None,
+                     x=int(m[6] or 0), y=int(m[7] or 0), mm=(int(mm[1]), int(mm[2])) if mm else (0, 0),
+                     edid="", modos=[], tasas=[], pref=None, modo=None)
+            salidas.append(o)
+            en_edid = False
+        elif o is None:
+            continue
+        elif l.strip() == "EDID:":
+            en_edid = True
+        elif en_edid and re.fullmatch(r"\s+[0-9a-f]{32}", l):
+            o["edid"] += l.strip()
+        else:
+            en_edid = False
+            v = re.match(r"\s+v: height.* clock\s+([\d.]+)Hz", l)
+            if v and o["tasas"]:
+                o["tasas"][-1]["hz"] = v[1]
+            m = re.match(r"  (\S+) \((0x[0-9a-f]+)\)", l)
+            if m:
+                o["modos"].append(m[1])
+                o["tasas"].append(dict(res=m[1], id=m[2], hz=None))
+                if "+preferred" in l:
+                    o["pref"] = m[1]
+                if "*current" in l:
+                    o["modo"] = m[2]
+    return salidas
+
+
+def modelo(o):
+    """Nombre del monitor según el descriptor 0xFC de su EDID."""
+    b = bytes.fromhex(o["edid"])
+    for i in (54, 72, 90, 108):
+        if b[i:i + 4] == b"\0\0\0\xfc":
+            return b[i + 5:i + 18].split(b"\n")[0].decode("latin1").strip()
+    return ""
+
+
+def portatil():
+    return bool(glob.glob(os.path.join(os.environ.get("ARASAKA_PS", "/sys/class/power_supply"), "BAT*")))
+
+
+def clasificar(salidas):
+    """(integrada o None, externos, {id: salida}). El id viene del EDID: no depende del puerto usado."""
+    con = [o for o in salidas if o["con"]]
+    lap = next((o for o in con if o["nombre"].startswith("eDP")), None)
+    if lap is None and portatil() and not any(o["nombre"].startswith("eDP") for o in salidas):
+        lap = next((o for o in con if o["nombre"] == "DP-4"), None)   # con NVIDIA la integrada puede ser DP-4
+    ext, ids = [o for o in con if o is not lap], {}
+    if lap:
+        lap["id"] = "laptop"
+        ids["laptop"] = lap
+    for o in ext:
+        base = hashlib.sha256((o["edid"] or o["nombre"]).encode()).hexdigest()[:10]
+        i, n = base, 2
+        while i in ids:
+            i, n = "%s-%d" % (base, n), n + 1
+        o["id"] = i
+        ids[i] = o
+    return lap, ext, ids
+
+
+def nombre(o):
+    return "Laptop" if o["id"] == "laptop" else "%s (%s)" % (modelo(o) or "Externo", o["nombre"])
+
+
+def ultrawide(o):
+    w, h = o["mm"]
+    # el modo manda: algunos monitores declaran un tamaño físico falso (1x1 mm)
+    return "5120x1440" in o["modos"] or (h > 0 and w / h >= 3) or "odyssey" in modelo(o).lower()
+
+
+def clave(ids):
+    return "+".join(sorted(ids))
+
+
+def cargar():
+    try:
+        with open(CONF) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def guardar(d):
+    with open(CONF + ".tmp", "w") as f:
+        json.dump(d, f, indent=2, ensure_ascii=False)
+    os.replace(CONF + ".tmp", CONF)
+
+
+def fila(orden, principal, espejo=False):
+    return dict(orden=[o["id"] for o in orden], principal=principal["id"], espejo=espejo)
+
+
+def por_defecto(lap, ext):
+    """Un ultrawide se usa solo; cualquier otro externo, a la derecha de la integrada."""
+    if not ext:
+        return fila([lap], lap)
+    uw = next((o for o in ext if ultrawide(o)), None)
+    if uw:
+        return fila([uw], uw)
+    todos = ([lap] if lap else []) + ext
+    return fila(todos, todos[0])
+
+
+def en_uso(o):
+    """[resolución, frecuencia] del modo activo, o None."""
+    t = next((t for t in o["tasas"] if o["activa"] and t["id"] == o["modo"]), None)
+    return [t["res"], t["hz"]] if t and t["hz"] else None
+
+
+def con_frecuencia(o, res, defecto):
+    """--mode con la frecuencia recordada para ese monitor o, si no hay, la que ya está en uso.
+    Sin esto xrandr elige por su cuenta y un monitor de 120 Hz puede quedar en 60."""
+    for r in (cargar().get(HZ, {}).get(o["id"]), en_uso(o)):
+        if r and r[0] == res and any(t["res"] == res and t["hz"] == r[1] for t in o["tasas"]):
+            return ["--mode", res, "--rate", r[1]]
+    return defecto
+
+
+def argumentos(plan, salidas, ids):
+    """(comandos previos, argumentos de xrandr) para aplicar el plan. Todo va en una sola llamada."""
+    previos, args, usados, ant = [], [], set(), None
+    comunes = None
+    if plan["espejo"]:
+        listas = [ids[i]["modos"] for i in plan["orden"]]
+        comunes = [m for m in listas[0] if all(m in l for l in listas) and re.fullmatch(r"\d+x\d+", m)]
+        if not comunes:
+            sys.exit("arasaka-monitor: los monitores no tienen una resolución en común para el espejo")
+        comunes.sort(key=lambda m: (m == "1920x1080", eval_area(m)), reverse=True)
+    for i in plan["orden"]:
+        o = ids[i]
+        usados.add(o["nombre"])
+        args += ["--output", o["nombre"]]
+        if comunes:
+            args += ["--mode", comunes[0]]
+        elif ultrawide(o) and "5120x1440" not in o["modos"]:
+            if UW_NAME not in o["modos"]:
+                previos += [["--newmode", UW_NAME] + UW_LINE, ["--addmode", o["nombre"], UW_NAME]]
+            args += ["--mode", UW_NAME]
+        elif ultrawide(o):
+            args += con_frecuencia(o, "5120x1440", ["--mode", "5120x1440"])
+        else:
+            args += con_frecuencia(o, o["pref"], ["--preferred"])
+        if ant is None:
+            args += ["--pos", "0x0"]
+        else:
+            args += ["--same-as" if comunes else "--right-of", ant]
+        if i == plan["principal"]:
+            args += ["--primary"]
+        ant = ant if (comunes and ant) else o["nombre"]
+    for o in salidas:
+        if o["nombre"] not in usados and (o["con"] or o["activa"]):
+            args += ["--output", o["nombre"], "--off"]
+    return previos, args
+
+
+def eval_area(m):
+    w, h = m.split("x")
+    return int(w) * int(h)
+
+
+def foto(salidas):
+    """Argumentos de xrandr que reproducen el estado actual, para poder volver atrás."""
+    args = []
+    for o in salidas:
+        if o["con"] and o["activa"] and o["modo"]:
+            args += ["--output", o["nombre"], "--mode", o["modo"], "--pos", "%dx%d" % (o["x"], o["y"])]
+            args += ["--primary"] if o["prim"] else []
+        elif o["con"] or o["activa"]:
+            args += ["--output", o["nombre"], "--off"]
+    return args
+
+
+def xrandr(args, seco=False):
+    if seco:
+        print("xrandr " + " ".join(args))
+        return True
+    r = subprocess.run([XRANDR] + args, capture_output=True, text=True)
+    if r.returncode:
+        print("xrandr: " + r.stderr.strip(), file=sys.stderr)
+    return r.returncode == 0
+
+
+def i3(*args):
+    try:
+        return json.loads(subprocess.run(["i3-msg"] + list(args), capture_output=True, text=True, timeout=5).stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return []
+
+
+def activas():
+    return {o["name"] for o in i3("-t", "get_outputs") if o["active"]}
+
+
+def leer_escritorios():
+    try:
+        with open(ESCRITORIOS) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def anotar_escritorios(ids):
+    """Guarda en qué monitor está cada escritorio; con una sola pantalla no hay nada útil que anotar."""
+    if len(activas()) < 2:
+        return
+    por_nombre = {o["nombre"]: i for i, o in ids.items()}
+    ws = {w["name"]: [por_nombre[w["output"]], w["visible"]]
+          for w in i3("-t", "get_workspaces") if w["output"] in por_nombre}
+    d = leer_escritorios()
+    if ws and d.get(clave(ids)) != ws:
+        d[clave(ids)] = ws
+        with open(ESCRITORIOS + ".tmp", "w") as f:
+            json.dump(d, f)
+        os.replace(ESCRITORIOS + ".tmp", ESCRITORIOS)
+
+
+def enfocado():
+    return next((w["name"] for w in i3("-t", "get_workspaces") if w["focused"]), None)
+
+
+def devolver_escritorios(guardado, ids, esperadas, foco):
+    """i3 junta los escritorios al apagar una pantalla y no los devuelve al encenderla: se hace aquí."""
+    if not guardado or len(esperadas) < 2:
+        return
+    for _ in range(20):
+        if esperadas <= activas():
+            break
+        time.sleep(0.2)
+    ahora = i3("-t", "get_workspaces")
+    movidos = False
+    for w in ahora:
+        destino = ids.get(guardado.get(w["name"], [None])[0], {}).get("nombre")
+        if destino in esperadas and destino != w["output"]:
+            i3("workspace --no-auto-back-and-forth %s; move workspace to output %s" % (json.dumps(w["name"]), destino))
+            movidos = True
+    if movidos:
+        nombres = {w["name"] for w in ahora}
+        for n in [n for n, v in guardado.items() if v[1] and n in nombres] + ([foco] if foco else []):
+            i3("workspace --no-auto-back-and-forth " + json.dumps(n))
+
+
+def aplicar(plan, salidas, ids, seco=False):
+    if not seco:
+        anotar_escritorios(ids)
+    guardado = leer_escritorios().get(clave(ids))
+    foco = None if seco else enfocado()     # antes de xrandr: al encender una pantalla i3 crea un escritorio vacío
+    previos, args = argumentos(plan, salidas, ids)
+    for p in previos:
+        if seco:
+            xrandr(p, True)
+        else:      # el modo puede existir de antes: no es un error
+            subprocess.run([XRANDR] + p, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    ok = xrandr(args, seco)
+    if ok and not seco and not plan["espejo"]:
+        devolver_escritorios(guardado, ids, {ids[i]["nombre"] for i in plan["orden"]}, foco)
+    return ok
+
+
+def rofi(opciones, titulo, mensaje=None, limite=None):
+    cmd = ["rofi", "-dmenu", "-i", "-no-custom", "-format", "i", "-p", titulo,
+           "-theme", os.path.join(BASE, "rofi/arasaka.rasi"), "-theme-str", "listview { lines: %d; } window { width: 60%%; }" % len(opciones)]
+    if mensaje:
+        cmd += ["-mesg", mensaje, "-theme-str", "mainbox { children: [inputbar, message, listview]; }"]
+    try:
+        r = subprocess.run(cmd, input="\n".join(opciones), capture_output=True, text=True, timeout=limite)
+        return int(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
+    except subprocess.TimeoutExpired:
+        return None
+
+
+def avisar(texto):
+    print(texto)
+    subprocess.run(["notify-send", "Monitores", texto], stderr=subprocess.DEVNULL)
+
+
+def refrescar():
+    """Fondo, barra y pantalla de bloqueo para la nueva distribución."""
+    subprocess.Popen([os.path.join(BASE, "bin/arasaka-monitor-hotplug"), "--solo-refrescar"],
+                     start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def cambiar(plan, salidas, ids, seco, si):
+    antes = foto(salidas)
+    encendidas = {o["nombre"] for o in salidas if o["con"] and o["activa"]}
+    if not aplicar(plan, salidas, ids, seco):
+        xrandr(antes)
+        avisar("No se pudo aplicar; quedó como estaba.")
+        return 1
+    if seco:
+        return 0
+    if not si:
+        time.sleep(1.5)
+        if rofi(["Volver a lo anterior", "Mantener"], "¿Se ve bien?",
+                "Sin respuesta en %d s vuelve a lo anterior" % SEGUNDOS, SEGUNDOS) != 1:
+            foco = enfocado()
+            xrandr(antes)
+            devolver_escritorios(leer_escritorios().get(clave(ids)), ids, encendidas, foco)
+            avisar("Se volvió a la configuración anterior.")
+            return 1
+    d = cargar()
+    d[clave(ids)] = plan
+    if not plan["espejo"]:
+        hz = {i: en_uso(o) for i, o in clasificar(leer())[2].items()}
+        d.setdefault(HZ, {}).update({i: r for i, r in hz.items() if r})
+    guardar(d)
+    refrescar()
+    avisar("Listo. Se recordará para estos monitores.")
+    return 0
+
+
+def opciones_menu(lap, ext):
+    ops = []
+    for e in ext:
+        ops.append(("Solo " + nombre(e), fila([e], e)))
+    if lap:
+        ops.append(("Solo Laptop", fila([lap], lap)))
+    if len(ext) > 1:
+        for a, b in ((ext[0], ext[1]), (ext[1], ext[0])):
+            ops.append(("Dos externos: %s | %s, principal el primero" % (nombre(a), nombre(b)), fila([a, b], a)))
+    if lap:
+        for e in ext:
+            for orden in ([lap, e], [e, lap]):
+                for p in (e, lap):
+                    ops.append(("Extender: %s, principal %s" % (" | ".join(map(nombre, orden)), nombre(p)),
+                                fila(orden, p)))
+        if len(ext) > 1:
+            ops.append(("Todos, principal " + nombre(ext[0]), fila([lap] + ext, ext[0])))
+    if ext and (lap or len(ext) > 1):
+        ops.append(("Espejo: lo mismo en todas", fila(([lap] if lap else []) + ext, lap or ext[0], True)))
+    return ops
+
+
+def restaurar(seco=False):
+    salidas = leer(probar=True)
+    lap, ext, ids = clasificar(salidas)
+    if not ids:
+        return 1
+    plan = cargar().get(clave(ids))
+    if not plan or any(i not in ids for i in plan["orden"]):
+        plan = por_defecto(lap, ext)
+    if aplicar(plan, salidas, ids, seco):
+        return 0
+    todos = list(ids.values())       # último recurso: todo encendido en su modo preferido
+    args = []
+    for n, o in enumerate(todos):
+        args += ["--output", o["nombre"], "--auto"] + (["--right-of", todos[n - 1]["nombre"]] if n else ["--primary"])
+    return 0 if xrandr(args, seco) else 1
+
+
+def vigilar():
+    cerrojo = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "arasaka-monitor-vigilar.lock"), "w")
+    try:
+        fcntl.flock(cerrojo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return 0                     # ya hay uno
+    previo, fallos = None, 0
+    while True:
+        try:
+            salidas = leer()
+            ahora = sorted((o["nombre"], o["edid"]) for o in salidas if o["con"])
+            fallos = 0
+            if ahora == previo:
+                anotar_escritorios(clasificar(salidas)[2])
+        except subprocess.CalledProcessError:
+            fallos += 1
+            if fallos > 5:
+                return 1             # se cerró la sesión X
+            ahora = previo
+        if previo is not None and ahora != previo and ahora:
+            subprocess.run([os.path.join(BASE, "bin/arasaka-monitor-hotplug")])
+        previo = ahora
+        time.sleep(3)
+
+
+def tapa():
+    """logind no ve los externos de NVIDIA y suspende al cerrar la tapa: se inhibe mientras haya uno encendido.
+    Sin externo se suelta el inhibidor y logind vuelve a suspender (también si la tapa ya estaba cerrada)."""
+    cerrojo = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "arasaka-monitor-tapa.lock"), "w")
+    try:
+        fcntl.flock(cerrojo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return 0                     # ya hay uno
+    inhibidor, fallos = None, 0
+    while True:
+        try:
+            externo = any(o["activa"] for o in clasificar(leer())[1])
+            fallos = 0
+        except subprocess.CalledProcessError:
+            fallos += 1
+            if fallos > 5:
+                return 1             # se cerró la sesión X
+            time.sleep(3)
+            continue
+        if inhibidor and (not externo or inhibidor.poll() is not None):
+            inhibidor.stdin.close()  # cat termina y con él el inhibidor
+            inhibidor.wait()
+            inhibidor = None
+        if externo and not inhibidor:
+            # cat espera en la tubería: si este proceso muere, el inhibidor se suelta solo
+            inhibidor = subprocess.Popen(["systemd-inhibit", "--what=handle-lid-switch", "--mode=block",
+                                          "--who=arasaka-monitor", "--why=Monitor externo en uso", "cat"],
+                                         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+        time.sleep(3)
+
+
+def main():
+    a = sys.argv[1:]
+    seco, si = "--dry-run" in a, "--si" in a
+    a = [x for x in a if x not in ("--dry-run", "--si")]
+    principal = None
+    if "--principal" in a:
+        n = a.index("--principal")
+        principal = a[n + 1] if n + 1 < len(a) else ""
+        if principal not in ("laptop", "externo"):
+            sys.exit("--principal debe ser laptop o externo")
+        del a[n:n + 2]
+    orden = a[0] if a else "menu"
+    if orden in ("-h", "--help", "ayuda"):
+        print(__doc__)
+        return 0
+    if orden == "vigilar":
+        return vigilar()
+    if orden == "tapa":
+        return tapa()
+    if orden == "restaurar":
+        return restaurar(seco)
+    salidas = leer(probar=True)
+    lap, ext, ids = clasificar(salidas)
+    if orden == "estado":
+        for o in ids.values():
+            print("%-32s %s%s" % (nombre(o), "encendido" if o["activa"] else "apagado", ", principal" if o["prim"] else ""))
+        plan = cargar().get(clave(ids))
+        if plan:
+            print("Recordado: %s%s, principal %s" % ("espejo " if plan["espejo"] else "",
+                  " | ".join(nombre(ids[i]) for i in plan["orden"]), nombre(ids[plan["principal"]])))
+        else:
+            print("Recordado: nada (se usa el valor por defecto)")
+        return 0
+    if orden == "olvidar":
+        d = cargar()
+        print("Olvidado." if d.pop(clave(ids), None) else "No había nada recordado.")
+        guardar(d)
+        return 0
+    if orden == "menu":
+        ops = opciones_menu(lap, ext)
+        n = rofi([t for t, _ in ops], "Monitores")
+        return 0 if n is None else cambiar(ops[n][1], salidas, ids, seco, si)
+    if orden == "laptop":
+        if not lap:
+            sys.exit("No encuentro la pantalla integrada.")
+        return cambiar(fila([lap], lap), salidas, ids, seco, si)
+    if orden not in ("externo", "extender", "espejo"):
+        sys.exit(__doc__)
+    if not ext:
+        sys.exit("No hay ningún monitor externo conectado.")
+    if orden == "externo":
+        return cambiar(fila(ext, ext[0]), salidas, ids, seco, si)
+    todos = ([lap] if lap else []) + ext
+    if orden == "espejo":
+        return cambiar(fila(todos, todos[0], True), salidas, ids, seco, si)
+    lado = a[1] if len(a) > 1 else "derecha"
+    if lado not in ("derecha", "izquierda"):
+        sys.exit("Usa derecha o izquierda (posición del externo).")
+    p = ext[0] if principal == "externo" or not lap else lap
+    return cambiar(fila(todos if lado == "derecha" else ext + ([lap] if lap else []), p), salidas, ids, seco, si)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

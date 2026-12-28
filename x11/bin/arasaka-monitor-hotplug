@@ -1,0 +1,35 @@
+#!/bin/bash
+# Aplica la distribución de monitores y refresca fondo, bloqueo y eww. Lo llaman i3 (exec_always en local.conf),
+# "arasaka-monitor vigilar" y, si se configuró, udev.
+BASE="${ARASAKA_HOME:-$HOME/.config/i3-arasaka}"
+# udev no hereda la sesión gráfica: tomar DISPLAY y XAUTHORITY del i3 en ejecución
+I3PID="$(pgrep -u "$(id -u)" -x i3 | head -n1)"
+if [ -z "$DISPLAY" ] && [ -n "$I3PID" ]; then
+  while IFS= read -r -d '' v; do
+    case "$v" in DISPLAY=*|XAUTHORITY=*|XDG_RUNTIME_DIR=*) export "${v?}" ;; esac
+  done < "/proc/$I3PID/environ"
+fi
+# udev también dispara esto al arrancar, antes de iniciar sesión: sin i3 no hay nada que ajustar, y las copias
+# en espera del cerrojo retrasaban la distribución al entrar. Al iniciar sesión i3 lo lanza de nuevo.
+[ -z "$DISPLAY" ] && exit 0
+export DISPLAY="${DISPLAY:-:0}"
+export XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
+
+# De a uno por vez (udev, i3 y el vigilante pueden coincidir); -o no hereda el cerrojo a eww
+if [ -z "$ARASAKA_HOTPLUG_LOCKED" ]; then
+  export ARASAKA_HOTPLUG_LOCKED=1
+  exec flock -o -w 40 "${XDG_RUNTIME_DIR:-/tmp}/arasaka-hotplug.lock" "$0" "$@"
+fi
+
+# La distribución (recordada o por defecto) la decide arasaka-monitor; aquí solo se refresca el entorno
+if [ "$1" != "--solo-refrescar" ]; then
+  sleep 1
+  "$BASE/bin/arasaka-monitor" restaurar
+fi
+
+# Regenerar wallpaper y lock-bg para la nueva resolución
+[ -x "$BASE/bin/arasaka-wallpaper" ] && "$BASE/bin/arasaka-wallpaper" --apply
+[ -x "$BASE/bin/arasaka-lock-bg" ] && "$BASE/bin/arasaka-lock-bg" --out "$BASE/lock-bg.png" 2>/dev/null
+
+# Reiniciar eww para que reposicione los widgets
+"$BASE/bin/arasaka-eww"

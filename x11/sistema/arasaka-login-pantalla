@@ -1,0 +1,25 @@
+#!/bin/bash
+# Pantalla de login (GDM): pone el ultrawide en 5120x1440.
+# Por Thunderbolt el monitor anuncia 2560x1440 como modo preferido y el login se ve estirado.
+UW=5120x1440_60
+LINEA="469.00 5120 5168 5200 5280 1440 1443 1453 1481 +hsync -vsync"
+aplicados=0
+while [ "$aplicados" -lt 15 ]; do             # tope, para no pelear sin fin con GNOME
+  q="$(xrandr --current 2>/dev/null)" || exit 0 # se cerró el login
+  # ultrawide = externo conectado cuyo ancho físico es al menos 3 veces el alto
+  read -r salida geo < <(awk '$2=="connected" && match($0,/[0-9]+mm x [0-9]+mm/) {
+      split(substr($0,RSTART,RLENGTH),m,/mm x |mm/); if (m[2]>0 && m[1]/m[2]>=3) {
+        g="apagado"; for(i=3;i<=4;i++) if ($i ~ /^[0-9]+x[0-9]+\+/) g=$i; print $1, g; exit } }' <<<"$q")
+  if [ -n "$salida" ] && [[ "$geo" != 5120x1440+* ]]; then
+    # shellcheck disable=SC2086
+    xrandr --newmode $UW $LINEA 2>/dev/null
+    xrandr --addmode "$salida" $UW 2>/dev/null
+    args=(--output "$salida" --mode $UW --pos 0x0 --primary)
+    # la integrada (eDP-*, o DP-4 con NVIDIA), si está encendida, va a la derecha
+    lap="$(grep -oE '^(eDP[^ ]*|DP-4) connected.* [0-9]+x[0-9]+\+' <<<"$q" | cut -d' ' -f1 | grep -vxF "$salida" | head -n1)"
+    [ -n "$lap" ] && args+=(--output "$lap" --pos 5120x0)
+    xrandr "${args[@]}"
+    aplicados=$((aplicados + 1))
+  fi
+  sleep 1
+done
