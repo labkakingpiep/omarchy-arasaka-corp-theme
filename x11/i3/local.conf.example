@@ -5,6 +5,21 @@
 # Consulta tu salida con `xrandr --query`.
 exec_always --no-startup-id xrandr --output DP-2 --mode 5120x1440 --rate 119.98
 
+# Varios monitores (portátil): menú para elegir la distribución, que se recuerda por monitor junto con su frecuencia.
+# En un equipo con un solo monitor fijo no hacen falta. Si las usas, quita la línea de xrandr de arriba.
+#exec_always --no-startup-id $HOME/.config/i3-arasaka/bin/arasaka-monitor-hotplug
+#exec_always --no-startup-id $HOME/.config/i3-arasaka/bin/arasaka-monitor vigilar
+# Con un externo encendido, cerrar la tapa no suspende
+#exec_always --no-startup-id $HOME/.config/i3-arasaka/bin/arasaka-monitor tapa
+#bindsym $mod+o exec --no-startup-id $HOME/.config/i3-arasaka/bin/arasaka-monitor
+#bindsym $mod+Shift+o move workspace to output next
+# Rescate a ciegas: enciende solo la pantalla integrada
+#bindsym $mod+Ctrl+o exec --no-startup-id $HOME/.config/i3-arasaka/bin/arasaka-monitor laptop --si
+
+# Aplicaciones GTK en oscuro. Es un ajuste GLOBAL del usuario (afecta también a otras sesiones), por eso va aquí.
+#exec --no-startup-id gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+#exec --no-startup-id gsettings set org.gnome.desktop.interface gtk-theme Adwaita-dark
+
 # Autostart extra
 exec --no-startup-id flameshot
 #exec --no-startup-id ~/.local/bin/scarlett-restaurar
@@ -13,10 +28,10 @@ exec --no-startup-id flameshot
 # Captura con flameshot
 bindsym --release Mod1+p exec --no-startup-id flameshot gui
 
-# Modo "enfoque centrado" para ultrawide (márgenes laterales grandes)
-bindsym $mod+z gaps horizontal current toggle 1100
-bindsym $mod+Shift+z gaps horizontal current set 600; gaps top current set 80; gaps bottom current set 8
-bindsym $mod+Ctrl+z gaps outer current set 8
+# Modo "enfoque centrado": márgenes laterales según el ancho del monitor enfocado (20 % por lado, 8 %, ninguno)
+bindsym $mod+z exec --no-startup-id $HOME/.config/i3-arasaka/bin/toggle-gaps
+bindsym $mod+Shift+z exec --no-startup-id $HOME/.config/i3-arasaka/bin/toggle-gaps 0.08
+bindsym $mod+Ctrl+z exec --no-startup-id $HOME/.config/i3-arasaka/bin/toggle-gaps 0
 
 # Scripts incluidos en el repo (x11/bin): ancho de ventana con el margen lateral y ciclar ventanas
 bindsym $mod+g exec --no-startup-id $HOME/.config/i3-arasaka/bin/agrandar-ventana grow

@@ -23,7 +23,7 @@ everything lives in `~/.config/i3-arasaka/`.
 ./x11/install.sh                # deploys to ~/.config/i3-arasaka (idempotent; differing files are backed up as *.bak-<date>)
 ```
 
-Dependencies: i3, eww, picom, ghostty, dunst, rofi, feh, ImageMagick (`magick`), jq, xdotool, xscreensaver, xsecurelock, xss-lock, tte, python3 with PyGObject/GTK3 (lock background), bats (tests).
+Dependencies: i3, eww, picom, ghostty, dunst, rofi, feh, ImageMagick (`magick`), jq, curl, xdotool, xscreensaver, xsecurelock, xss-lock, tte, python3 with PyGObject/GTK3 (lock background), bats (tests).
 ghostty is not packaged for Debian: build the release tarball with zig 0.17.x using
 `zig build -Doptimize=ReleaseFast -Dgtk-wayland=false -Dgtk-x11=true -p ~/.local`.
 
@@ -36,12 +36,40 @@ The i3 config contains nothing specific to one machine. Monitor mode (`xrandr`),
 shortcuts go in `~/.config/i3-arasaka/local.conf`, which the config pulls in with `include`. `install.sh` creates it
 empty the first time and never overwrites it. Copy `x11/i3/local.conf.example` as a starting point.
 
+Ghostty settings for one machine go in `~/.config/i3-arasaka/ghostty/local.conf` (optional, loaded last, never touched by
+`install.sh`).
+
+**Older ghostty.** `install.sh` reads `ghostty --version` and adapts the installed copy: below 1.2 it drops the background
+logo and other options that version rejects; below 1.3 the HUD shader is installed without focus-dependent corners
+(`iFocus` does not exist there and the whole shader would fail to compile).
+
+## Several monitors and laptops
+
+Opt-in: uncomment the lines in `x11/i3/local.conf.example`.
+
+- `arasaka-monitor` opens a menu (laptop only, external only, extend, mirror). It reverts after 15 s unless confirmed, and
+  remembers the choice and refresh rate per monitor (by EDID) in `monitores.json`, which stays on the machine.
+- `arasaka-monitor vigilar` reapplies it on hotplug; `arasaka-monitor tapa` stops the lid from suspending while an external
+  monitor is on (logind does not see externals on NVIDIA).
+- `x11/sistema/` is only for laptops with GDM on Xorg: it fixes a stretched ultrawide login and suspend-on-lid at login.
+  Install by hand with `sudo bash x11/sistema/instalar.sh`; undo with `--quitar`. `install.sh` never runs it.
+- NVIDIA rejects the hand-made 5120x1440 mode (Thunderbolt hubs) unless `ModeValidation` allows it: set
+  `Option "ModeValidation" "AllowNonEdidModes, NoMaxPClkCheck, NoEdidMaxPClkCheck"` in an `OutputClass` for `nvidia-drm`
+  under `/etc/X11/xorg.conf.d/`.
+
+## Bar
+
+- Network icon: `arasaka-net` adds `!` when there is a network but no internet. It requests
+  `http://connectivity-check.ubuntu.com/` every 15 s; set `ARASAKA_NET_URL` to use another URL that answers 204.
+- Battery (`AC` / `BAT`, red at 15 % or less) only shows on machines with a battery.
+
 ## Lock screen
 
-- `x11/install.sh` generates `~/.config/i3-arasaka/lock-bg.png` at the real monitor size (xrandr). After changing resolution, run `x11/install.sh` again (or `bin/arasaka-lock-bg --out ~/.config/i3-arasaka/lock-bg.png`). `ARASAKA_LOCK_SIZE=WxH` forces a size.
+- `x11/install.sh` generates `~/.config/i3-arasaka/lock-bg.png` at the real monitor size (xrandr). `arasaka-monitor` regenerates it; after changing resolution by hand, run `x11/install.sh` again (or `bin/arasaka-lock-bg --out ~/.config/i3-arasaka/lock-bg.png`). `ARASAKA_LOCK_SIZE=WxH` forces a size.
 - `bin/arasaka-authproto` sits between the xsecurelock dialog and `authproto_pam`: it forwards everything byte for byte and only blanks the "Password:" prompt text so the background can show `KEY` there. It is skipped if python3 or the real module is missing.
 - While locked and idle, the saver shows the ASCII logo animation (`arasaka-saver`); when the password dialog opens, `arasaka-authproto` signals `arasaka-lock-saver` (USR1) and the UID/KEY background replaces it; USR2 brings the animation back right away when the dialog closes (Escape or timeout).
 - If the background cannot be drawn (no PNG, no GTK) the lock stays active with a black screen: it never unlocks by failing. If `xsecurelock` is missing it falls back to `i3lock`.
+- `arasaka-xss-lock` keeps `xss-lock` alive: it can crash at login (`logind_session failed`), which left the machine unlocked after suspend.
 - `ARASAKA_IDLE_LOCK_SECS` (default 300) sets how long after the screensaver starts the screen locks. xscreensaver's own lock is disabled (`lock: False`).
 
 ## Terminal extras
@@ -60,7 +88,7 @@ bats x11/tests
 - **CRT phosphor glow** (Hyprland `screen_shader`) is not portable. Only ghostty's own HUD shader is used.
 - Cards are drawn with eww at **1.5x** the logical size of the QML cards (the originals are shown at 2x HiDPI). The CPU card shows one bar per thread.
 - Card animations are poll-based (2s/10s/5s), not QML animations.
-- Cards are override-redirect windows lowered to the bottom (`arasaka-lower`) so tiled windows cover them, as the layer-shell widgets do on Hyprland.
+- Cards are override-redirect windows kept at the bottom (`arasaka-cartas-fondo`, `arasaka-lower`) so tiled windows cover them, as the layer-shell widgets do on Hyprland.
 - Bar icons that depend on Omarchy/Waybar modules are not ported; the bar shows workspaces, clock, CPU, RAM, volume, network and the tray.
 - Ghostty: `window-decoration = none`, `background-opacity = 0.95` and `font-size = 12` are X11 overrides (`x11/ghostty/x11-overrides.conf`).
 - Plymouth/SDDM theming is out of scope (login manager is GDM).

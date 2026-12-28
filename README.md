@@ -18,6 +18,7 @@ independent **X11 / i3 port** in [`x11/`](x11/README.md), so the same look works
 | Terminal | Ghostty (Omarchy dynamic theme) | Ghostty built for X11 with the same config, watermark and shader, plus Terminator-style split shortcuts |
 | Lock screen | Omarchy's | `xsecurelock` with an Arasaka background and a `UID/KEY` dialog, auto-lock after the screensaver |
 | Screensaver | Omarchy launcher | `xscreensaver` + `tte` running the same `screensaver.txt` |
+| Monitors / laptops | n/a | Opt-in monitor menu that remembers layout and refresh rate, lid handling with external monitors, battery indicator |
 | Machine-specific settings | n/a | Kept out of the repo in `~/.config/i3-arasaka/local.conf` (see `x11/i3/local.conf.example`) |
 
 Nothing from the Hyprland side was removed or changed, and the X11 session is fully isolated, so installing it cannot affect an existing i3 setup.
