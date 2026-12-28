@@ -1,7 +1,8 @@
 #!/usr/bin/env bats
 ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
-setup() { export ARASAKA_LOCK_SIZE=640x180; D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/install.sh" --dest "$D" >/dev/null; }
+# la versión se fija para que el resultado no dependa del ghostty de cada equipo
+setup() { export ARASAKA_LOCK_SIZE=640x180 ARASAKA_GHOSTTY_VERSION=1.4.0; D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/install.sh" --dest "$D" >/dev/null; }
 
 @test "ghostty/config instalado no deja marcadores __CONFIG_DIR__" {
   [ -f "$D/ghostty/config" ] && [ -f "$D/ghostty/gtk-arasaka.css" ]
@@ -35,6 +36,7 @@ setup() { export ARASAKA_LOCK_SIZE=640x180; D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/
 
 @test "ghostty valida el config instalado" {
   command -v ghostty >/dev/null || skip "ghostty no instalado"
+  env -u ARASAKA_GHOSTTY_VERSION "$ROOT/x11/install.sh" --dest "$D" >/dev/null   # con la versión real
   run ghostty +validate-config --config-file="$D/ghostty/config"
   [ "$status" -eq 0 ]
 }
@@ -64,4 +66,39 @@ setup() { export ARASAKA_LOCK_SIZE=640x180; D="$BATS_TEST_TMPDIR/d"; "$ROOT/x11/
   done
   grep -q 'resize_split' "$c"          # se conservan las del repo
   ! grep -q 'ctrl+shift+tab' "$c"      # solo Shift+Tab hacia el siguiente, sin atajo al anterior
+}
+
+# ---------- ghostty antiguo ----------
+viejo() { V="$BATS_TEST_TMPDIR/v$1"; ARASAKA_GHOSTTY_VERSION="$1" "$ROOT/x11/install.sh" --dest "$V" >/dev/null; c="$V/ghostty/config"; }
+
+@test "ghostty 1.1: se comentan las opciones que esa versión rechaza" {
+  viejo 1.1.3
+  ! grep -qE '^(gtk-toolbar-style|async-backend|background-image)' "$c"
+  ! grep -v '^#' "$c" | grep -qE 'ssh-env|arrow_'
+  grep -qx 'shell-integration-features = no-cursor' "$c"
+  grep -qx 'keybind = alt+up=goto_split:up' "$c"
+  grep -qx 'keybind = super+control+shift+alt+down=resize_split:down,100' "$c"
+}
+
+@test "ghostty 1.1 y 1.2: el shader no usa iFocus" {
+  for v in 1.1.3 1.2.3; do viejo $v; ! grep -q 'iFocus' "$V/ghostty/shaders/arasaka-hud.glsl"; done
+}
+
+@test "ghostty 1.2: la configuración queda completa" {
+  viejo 1.2.0; grep -q '^background-image = ' "$c"; grep -q 'arrow_up' "$c"
+}
+
+@test "ghostty actual: conserva todo, incluido el foco en el shader" {
+  grep -q '^background-image = ' "$D/ghostty/config"; grep -q 'iFocus' "$D/ghostty/shaders/arasaka-hud.glsl"
+}
+
+@test "ghostty: los ajustes propios van en ghostty/local.conf y reinstalar no los toca" {
+  [ "$(grep -v '^#' "$D/ghostty/config" | tail -1)" = "config-file = ?\"$D/ghostty/local.conf\"" ]
+  echo 'font-size = 20' > "$D/ghostty/local.conf"
+  "$ROOT/x11/install.sh" --dest "$D" >/dev/null
+  [ "$(cat "$D/ghostty/local.conf")" = 'font-size = 20' ]
+}
+
+@test "i3: la terminal lleva borde para distinguir la enfocada" {
+  grep -q '^for_window \[class="com.mitchellh.ghostty"\] border pixel 2$' "$D/config"
 }

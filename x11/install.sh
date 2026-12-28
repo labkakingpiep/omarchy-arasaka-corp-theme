@@ -3,7 +3,7 @@
 set -euo pipefail
 SRC="$(cd "${BASH_SOURCE[0]%/*}" && pwd)"
 DEST="$HOME/.config/i3-arasaka"
-REQUIRED="xdotool eww picom ghostty dunst rofi feh magick jq xscreensaver xsecurelock tte i3 xrandr"
+REQUIRED="xdotool eww picom ghostty dunst rofi feh magick jq xscreensaver xsecurelock xss-lock tte i3 xrandr curl python3"
 
 check_deps() {
   local missing=() c
@@ -59,10 +59,23 @@ put "$SRC/../backgrounds/00-arasaka-1920x1080.png" "$DEST/backgrounds/00-arasaka
 # ghostty aislado: config/CSS del repo con __CONFIG_DIR__ resuelto + overrides X11
 mkdir -p "$DEST/ghostty/assets" "$DEST/ghostty/shaders"
 for f in "$SRC"/../ghostty/assets/*; do put "$f" "$DEST/ghostty/assets/$(basename "$f")"; done
-put "$SRC/ghostty/arasaka-hud-x11.glsl" "$DEST/ghostty/shaders/arasaka-hud.glsl"
 tmp=$(mktemp)
+# versiones viejas de ghostty rechazan opciones del repo: se adapta la copia instalada (ARASAKA_GHOSTTY_VERSION fuerza una)
+GV="${ARASAKA_GHOSTTY_VERSION:-$(ghostty --version 2>/dev/null | sed -nE '1s/^Ghostty ([0-9]+(\.[0-9]+)+).*/\1/p' || true)}"
+ghostty_menor_que() { [ -n "$GV" ] && [ "$GV" != "$1" ] && [ "$(printf '%s\n' "$GV" "$1" | sort -V | head -n1)" = "$GV" ]; }
+# iFocus no existe antes de 1.3: sin él el shader entero no compila (se pierde solo el cambio de esquinas por foco)
+if ghostty_menor_que 1.3; then sed 's/(iFocus > 0) ? 1.0 : 0.0/1.0/; /iFocus/d' "$SRC/ghostty/arasaka-hud-x11.glsl" > "$tmp"
+else cat "$SRC/ghostty/arasaka-hud-x11.glsl" > "$tmp"; fi
+put "$tmp" "$DEST/ghostty/shaders/arasaka-hud.glsl"
 sed -e "s#__CONFIG_DIR__#$DEST/ghostty#g" -e "/netrunner-status.png/d" -e "/background-repeat: no-repeat;/d" -e "/background-position: calc(100%/d" "$SRC/../ghostty/gtk-arasaka.css" > "$tmp"; put "$tmp" "$DEST/ghostty/gtk-arasaka.css"
-{ sed "s#__CONFIG_DIR__#$DEST/ghostty#g" "$SRC/../ghostty/config"; cat "$SRC/ghostty/x11-overrides.conf"; } > "$tmp"
+{ sed "s#__CONFIG_DIR__#$DEST/ghostty#g" "$SRC/../ghostty/config"; cat "$SRC/ghostty/x11-overrides.conf"
+  echo "# Ajustes propios de este equipo: install.sh nunca toca ese archivo (puede no existir)"
+  echo "config-file = ?\"$DEST/ghostty/local.conf\""; } > "$tmp"
+if ghostty_menor_que 1.2; then
+  sed -i -E -e 's/^(gtk-toolbar-style|async-backend|background-image[a-z-]*) = /# (requiere ghostty 1.2) &/' \
+    -e 's/^(shell-integration-features = no-cursor),ssh-env$/\1/' -e '/^keybind = /s/arrow_(up|down|left|right)/\1/' "$tmp"
+  echo "aviso: ghostty $GV es anterior a 1.2; se desactivaron el logo de fondo y otras opciones que no admite" >&2
+fi
 put "$tmp" "$DEST/ghostty/config"
 
 # screensaver: logo del repo + .xscreensaver aislado (HOME de la sesión = $DEST/xshome)

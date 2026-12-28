@@ -27,7 +27,7 @@ exec --no-startup-id dex --autostart --environment i3
 # xss-lock grabs a logind suspend inhibit lock and will use i3lock to lock the
 # screen before suspend. Use loginctl lock-session to lock your screen.
 exec --no-startup-id env HOME=$HOME/.config/i3-arasaka/xshome xscreensaver --no-splash
-exec --no-startup-id xss-lock --transfer-sleep-lock -- $HOME/.config/i3-arasaka/bin/arasaka-lock
+exec --no-startup-id $HOME/.config/i3-arasaka/bin/arasaka-xss-lock
 exec --no-startup-id $HOME/.config/i3-arasaka/bin/arasaka-idle-lock
 
 # NetworkManager is the most popular way to manage wireless networks on Linux,
@@ -151,6 +151,8 @@ bindsym --release Shift+Print exec sh -c 'mkdir -p ~/Pictures/capturas && maim ~
 # --- Arasaka (paleta del repo): colores de ventanas ---
 default_border pixel 2
 default_floating_border pixel 2
+# ghostty pide ir sin decoración e i3 le quita el borde: devolvérselo para distinguir la terminal enfocada
+for_window [class="com.mitchellh.ghostty"] border pixel 2
 
 # El foco sigue al mouse (como en el i3 personal): pasar el cursor enfoca y enciende el borde
 focus_follows_mouse yes
